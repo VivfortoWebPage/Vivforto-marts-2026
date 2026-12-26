@@ -108,8 +108,9 @@ export function extractYouTubeId(rawInput: string): string | null {
   }
 }
 
-export function getYouTubeEmbedUrl(youtubeId: string): string {
-  return `https://www.youtube.com/embed/${encodeURIComponent(youtubeId)}`;
+export function getYouTubeEmbedUrl(youtubeId: string, autoplay = false): string {
+  const base = `https://www.youtube.com/embed/${encodeURIComponent(youtubeId)}`;
+  return autoplay ? `${base}?autoplay=1&rel=0` : `${base}?rel=0`;
 }
 
 export function getYouTubeWatchUrl(youtubeId: string): string {
@@ -117,7 +118,11 @@ export function getYouTubeWatchUrl(youtubeId: string): string {
 }
 
 export function getYouTubeThumbnailUrl(youtubeId: string): string {
-  return `https://img.youtube.com/vi/${encodeURIComponent(youtubeId)}/hqdefault.jpg`;
+  return `https://i.ytimg.com/vi/${encodeURIComponent(youtubeId)}/hqdefault.jpg`;
+}
+
+export function getYouTubeMaxResThumbnailUrl(youtubeId: string): string {
+  return `https://i.ytimg.com/vi/${encodeURIComponent(youtubeId)}/maxresdefault.jpg`;
 }
 
 export const DEFAULT_SEED_VIDEOS: Omit<SanitizedVideoPayload, 'sortOrder'>[] = [

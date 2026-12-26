@@ -5,16 +5,21 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowRight, Mail, Youtube, ExternalLink, X, Menu, AlertCircle } from "lucide-react";
+import { ArrowRight, Mail, Youtube, X, Menu, AlertCircle } from "lucide-react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { CourseCard } from "./components/CourseCard";
 import { AdminView } from "./components/AdminView";
 import { RegistrationModal } from "./components/RegistrationModal";
+import { YouTubeVideoCard } from "./components/YouTubeVideoCard";
 import { subscribePublishedCourses } from "./services/courses";
-import { subscribePublishedVideos } from "./services/videos";
+import {
+  fetchPublishedVideos,
+  getCachedPublishedVideos,
+  prefetchPublishedVideos,
+} from "./services/videos";
 import { Course } from "./types/course";
-import { getYouTubeEmbedUrl, getYouTubeWatchUrl, VideoItem } from "./types/video";
+import { VideoItem } from "./types/video";
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
   <span className="text-brand text-xs font-semibold tracking-widest uppercase mb-4 block">
@@ -48,8 +53,12 @@ function AppContent() {
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState<string | null>(null);
 
-  const [publishedVideos, setPublishedVideos] = useState<VideoItem[]>([]);
-  const [videosLoading, setVideosLoading] = useState(true);
+  const [publishedVideos, setPublishedVideos] = useState<VideoItem[]>(
+    () => getCachedPublishedVideos() ?? [],
+  );
+  const [videosLoading, setVideosLoading] = useState(
+    () => getCachedPublishedVideos() === null,
+  );
   const [videosError, setVideosError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -96,21 +105,44 @@ function AppContent() {
     return unsubscribe;
   }, [currentView]);
 
+  // Warm the videos cache in the background shortly after initial page load
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      prefetchPublishedVideos();
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   useEffect(() => {
     if (currentView !== 'videoer') return;
-    setVideosLoading(true);
+    let active = true;
+
+    const cached = getCachedPublishedVideos();
+    if (cached !== null) {
+      setPublishedVideos(cached);
+      setVideosLoading(false);
+    } else {
+      setVideosLoading(true);
+    }
     setVideosError(null);
-    const unsubscribe = subscribePublishedVideos(
-      (videos) => {
+
+    fetchPublishedVideos(true)
+      .then((videos) => {
+        if (!active) return;
         setPublishedVideos(videos);
         setVideosLoading(false);
-      },
-      () => {
-        setVideosError("Kunne ikke hente videoer lige nu. Prøv venligst at genindlæse siden.");
+      })
+      .catch(() => {
+        if (!active) return;
+        if (getCachedPublishedVideos() === null) {
+          setVideosError("Kunne ikke hente videoer lige nu. Prøv venligst at genindlæse siden.");
+        }
         setVideosLoading(false);
-      },
-    );
-    return unsubscribe;
+      });
+
+    return () => {
+      active = false;
+    };
   }, [currentView]);
 
   const openModal = (courseId: string, courseTitle: string, courseDate: string) => {
@@ -168,6 +200,8 @@ function AppContent() {
             </button>
             <button 
               onClick={() => navigateTo('videoer')} 
+              onMouseEnter={prefetchPublishedVideos}
+              onFocus={prefetchPublishedVideos}
               className={`font-medium transition-colors cursor-pointer ${currentView === 'videoer' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
             >
               Videoer
@@ -533,41 +567,8 @@ function AppContent() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-10 max-w-4xl mx-auto">
-                  {publishedVideos.map((video) => (
-                    <div
-                      key={video.id}
-                      className="bg-white rounded-3xl p-6 shadow-xl border border-slate-100 flex flex-col justify-between"
-                    >
-                      <div>
-                        <div className="relative rounded-2xl overflow-hidden shadow-md aspect-video bg-slate-900 mb-6">
-                          <iframe
-                            className="absolute inset-0 w-full h-full"
-                            src={getYouTubeEmbedUrl(video.youtubeId)}
-                            title={video.title}
-                            frameBorder="0"
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                            referrerPolicy="strict-origin-when-cross-origin"
-                            allowFullScreen
-                          ></iframe>
-                        </div>
-                        <h2 className="text-2xl font-bold text-slate-900 mb-3">{video.title}</h2>
-                        <p className="text-slate-600 leading-relaxed mb-6 whitespace-pre-line">
-                          {video.description}
-                        </p>
-                      </div>
-                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                        <a
-                          href={getYouTubeWatchUrl(video.youtubeId)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-2 text-brand font-medium hover:underline text-sm"
-                        >
-                          <Youtube className="w-4 h-4 text-red-600" />
-                          Åbn i YouTube
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    </div>
+                  {publishedVideos.map((video, idx) => (
+                    <YouTubeVideoCard key={video.id} video={video} priority={idx < 2} />
                   ))}
                 </div>
               )}
@@ -611,7 +612,12 @@ function AppContent() {
                   </button>
                 </li>
                 <li>
-                  <button onClick={() => navigateTo('videoer')} className="hover:text-white transition-colors cursor-pointer">
+                  <button
+                    onClick={() => navigateTo('videoer')}
+                    onMouseEnter={prefetchPublishedVideos}
+                    onFocus={prefetchPublishedVideos}
+                    className="hover:text-white transition-colors cursor-pointer"
+                  >
                     Videoer
                   </button>
                 </li>

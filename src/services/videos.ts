@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   DocumentData,
+  getDocs,
   limit,
   onSnapshot,
   query,
@@ -23,6 +24,18 @@ import {
 } from '../types/video';
 
 const VIDEOS_PATH = 'videos';
+const PUBLISHED_VIDEOS_CACHE_KEY = 'vivforto_published_videos_v1';
+
+interface CachedVideoRecord {
+  id: string;
+  youtubeId: string;
+  title: string;
+  description: string;
+  sortOrder: number;
+}
+
+let memoryPublishedVideos: VideoItem[] | null = null;
+let inFlightPublishedFetch: Promise<VideoItem[]> | null = null;
 
 function mapVideoDoc(snapshot: QueryDocumentSnapshot<DocumentData>): VideoItem {
   const data = snapshot.data();
@@ -55,6 +68,126 @@ function sortVideos(videos: VideoItem[]): VideoItem[] {
   });
 }
 
+function writePublishedVideosCache(videos: VideoItem[]): void {
+  memoryPublishedVideos = videos;
+  if (typeof window === 'undefined') return;
+  try {
+    const compact: CachedVideoRecord[] = videos.map((v) => ({
+      id: v.id,
+      youtubeId: v.youtubeId,
+      title: v.title,
+      description: v.description,
+      sortOrder: v.sortOrder,
+    }));
+    window.localStorage.setItem(PUBLISHED_VIDEOS_CACHE_KEY, JSON.stringify(compact));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+export function invalidatePublishedVideosCache(): void {
+  memoryPublishedVideos = null;
+  inFlightPublishedFetch = null;
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(PUBLISHED_VIDEOS_CACHE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function getCachedPublishedVideos(): VideoItem[] | null {
+  if (memoryPublishedVideos !== null) {
+    return memoryPublishedVideos;
+  }
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const raw = window.localStorage.getItem(PUBLISHED_VIDEOS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return null;
+
+    const hydrated: VideoItem[] = [];
+    for (const item of parsed) {
+      if (
+        item &&
+        typeof item.id === 'string' &&
+        typeof item.youtubeId === 'string' &&
+        VIDEO_LIMITS.youtubeIdPattern.test(item.youtubeId) &&
+        typeof item.title === 'string' &&
+        typeof item.description === 'string' &&
+        typeof item.sortOrder === 'number'
+      ) {
+        hydrated.push({
+          id: item.id,
+          youtubeId: item.youtubeId,
+          title: item.title,
+          description: item.description,
+          isPublished: true,
+          sortOrder: item.sortOrder,
+          createdBy: '',
+          createdAt: null,
+          updatedAt: null,
+        });
+      }
+    }
+
+    memoryPublishedVideos = sortVideos(hydrated);
+    return memoryPublishedVideos;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetches published videos once via getDocs with in-flight deduplication and
+ * updates the in-memory + localStorage cache for instant subsequent renders.
+ */
+export async function fetchPublishedVideos(forceRefresh = false): Promise<VideoItem[]> {
+  if (!forceRefresh && memoryPublishedVideos !== null) {
+    return memoryPublishedVideos;
+  }
+
+  if (inFlightPublishedFetch) {
+    return inFlightPublishedFetch;
+  }
+
+  const q = query(
+    collection(db, VIDEOS_PATH),
+    where('isPublished', '==', true),
+    limit(50),
+  );
+
+  inFlightPublishedFetch = getDocs(q)
+    .then((snapshot) => {
+      const mapped = snapshot.docs.map(mapVideoDoc).filter((v) => Boolean(v.youtubeId));
+      const sorted = sortVideos(mapped);
+      writePublishedVideosCache(sorted);
+      return sorted;
+    })
+    .catch((error) => {
+      handleFirestoreError(error, OperationType.LIST, VIDEOS_PATH);
+    })
+    .finally(() => {
+      inFlightPublishedFetch = null;
+    });
+
+  return inFlightPublishedFetch;
+}
+
+/**
+ * Silently warms the published videos cache before the user opens the Videoer view.
+ */
+export function prefetchPublishedVideos(): void {
+  if (memoryPublishedVideos !== null || inFlightPublishedFetch !== null) {
+    return;
+  }
+  void fetchPublishedVideos(true).catch(() => {
+    // Ignore background prefetch errors; active view handles error UI
+  });
+}
+
 export function subscribePublishedVideos(
   onData: (videos: VideoItem[]) => void,
   onError: (err: Error) => void,
@@ -69,7 +202,9 @@ export function subscribePublishedVideos(
     q,
     (snapshot) => {
       const mapped = snapshot.docs.map(mapVideoDoc).filter((v) => Boolean(v.youtubeId));
-      onData(sortVideos(mapped));
+      const sorted = sortVideos(mapped);
+      writePublishedVideosCache(sorted);
+      onData(sorted);
     },
     (error) => {
       try {
@@ -120,6 +255,7 @@ export async function createVideo(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    invalidatePublishedVideosCache();
     return docRef.id;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, VIDEOS_PATH);
@@ -142,6 +278,7 @@ export async function updateVideo(
       ...validation.sanitized,
       updatedAt: serverTimestamp(),
     });
+    invalidatePublishedVideosCache();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -157,6 +294,7 @@ export async function toggleVideoPublished(
       isPublished: nextIsPublished,
       updatedAt: serverTimestamp(),
     });
+    invalidatePublishedVideosCache();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
@@ -192,6 +330,7 @@ export async function reorderVideos(
       }
     });
     await batch.commit();
+    invalidatePublishedVideosCache();
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, VIDEOS_PATH);
   }
@@ -201,6 +340,7 @@ export async function deleteVideo(videoId: string): Promise<void> {
   const path = `${VIDEOS_PATH}/${videoId}`;
   try {
     await deleteDoc(doc(db, VIDEOS_PATH, videoId));
+    invalidatePublishedVideosCache();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }
@@ -220,6 +360,7 @@ export async function importDefaultVideos(adminUid: string): Promise<void> {
       });
     });
     await batch.commit();
+    invalidatePublishedVideosCache();
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, VIDEOS_PATH);
   }
