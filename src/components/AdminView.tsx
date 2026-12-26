@@ -5,11 +5,9 @@ import {
   ArrowUp,
   CheckCircle2,
   Download,
-  ExternalLink,
   Eye,
   EyeOff,
   Lock,
-  LogOut,
   Pencil,
   Plus,
   Search,
@@ -36,15 +34,10 @@ import { AdminRegistrationsPanel } from './AdminRegistrationsPanel';
 import { AdminVideosPanel } from './AdminVideosPanel';
 import { CourseImage } from './CourseImage';
 
-interface AdminViewProps {
-  onViewCourses: () => void;
-  onViewVideos: () => void;
-}
-
 type StatusFilter = 'all' | 'published' | 'draft';
 
-export function AdminView({ onViewCourses, onViewVideos }: AdminViewProps) {
-  const { user, authReady, isAdmin, authError, authBusy, signInAsAdmin, logout, clearAuthError } =
+export function AdminView() {
+  const { user, authReady, isAdmin, authError, authBusy, signInAsAdmin, clearAuthError } =
     useAuth();
 
   const [adminSection, setAdminSection] = useState<'courses' | 'videos' | 'registrations'>(
@@ -365,25 +358,8 @@ export function AdminView({ onViewCourses, onViewVideos }: AdminViewProps) {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={adminSection === 'videos' ? onViewVideos : onViewCourses}
-              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              {adminSection === 'videos' ? 'Se Videoer' : 'Se Kurser'}
-              <ExternalLink className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={logout}
-              disabled={authBusy}
-              className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Log ud
-            </button>
-            {adminSection === 'courses' && editorMode === 'closed' && (
+          {adminSection === 'courses' && editorMode === 'closed' && (
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => {
@@ -395,8 +371,8 @@ export function AdminView({ onViewCourses, onViewVideos }: AdminViewProps) {
                 <Plus className="w-4 h-4" />
                 Opret kursus
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Workspace Section Switcher: Kurser | Videoer | Tilmeldinger */}

@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowRight, Mail, Youtube, X, Menu, AlertCircle } from "lucide-react";
+import { ArrowRight, Mail, Youtube, X, Menu, AlertCircle, LogOut } from "lucide-react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { CourseCard } from "./components/CourseCard";
@@ -40,7 +40,7 @@ function getViewFromHash(): ViewType {
 }
 
 function AppContent() {
-  const { isAdmin } = useAuth();
+  const { isAdmin, logout, authBusy } = useAuth();
   const [modalConfig, setModalConfig] = useState({
     isOpen: false,
     courseId: "",
@@ -151,93 +151,120 @@ function AppContent() {
 
       {/* Header */}
       <header className="fixed top-0 left-0 right-0 bg-white/80 backdrop-blur-md z-50 border-b border-slate-100">
-        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
-          <button onClick={() => navigateTo('forside')} className="flex items-center gap-2 cursor-pointer">
-            <img 
-              src="https://res.cloudinary.com/duoz7qnsj/image/upload/v1775205367/Logo_kxswjc.png" 
-              alt="Vivforto Logo" 
-              className="h-10 w-auto"
-              referrerPolicy="no-referrer"
-            />
-          </button>
+        {currentView === 'admin' ? (
+          <div className="max-w-6xl mx-auto px-6 h-20 flex items-center justify-between gap-8">
+            <div className="flex items-center gap-2 shrink-0">
+              <img 
+                src="https://res.cloudinary.com/duoz7qnsj/image/upload/v1775205367/Logo_kxswjc.png" 
+                alt="Vivforto Logo" 
+                className="h-10 w-auto"
+                referrerPolicy="no-referrer"
+              />
+            </div>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden md:flex items-center gap-8">
-            <button 
-              onClick={() => navigateTo('forside')} 
-              className={`font-medium transition-colors cursor-pointer ${currentView === 'forside' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
-            >
-              Forside
-            </button>
-            <button 
-              onClick={() => navigateTo('kurser')} 
-              className={`font-medium transition-colors cursor-pointer ${currentView === 'kurser' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
-            >
-              Kurser
-            </button>
-            <button 
-              onClick={() => navigateTo('om')} 
-              className={`font-medium transition-colors cursor-pointer ${currentView === 'om' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
-            >
-              Om
-            </button>
-            <button 
-              onClick={() => navigateTo('videoer')} 
-              onMouseEnter={prefetchPublishedVideos}
-              onFocus={prefetchPublishedVideos}
-              className={`font-medium transition-colors cursor-pointer ${currentView === 'videoer' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
-            >
-              Videoer
-            </button>
-          </nav>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={logout}
+                disabled={authBusy}
+                className="px-4 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+              >
+                <LogOut className="w-4 h-4" />
+                Log ud
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+              <button onClick={() => navigateTo('forside')} className="flex items-center gap-2 cursor-pointer">
+                <img 
+                  src="https://res.cloudinary.com/duoz7qnsj/image/upload/v1775205367/Logo_kxswjc.png" 
+                  alt="Vivforto Logo" 
+                  className="h-10 w-auto"
+                  referrerPolicy="no-referrer"
+                />
+              </button>
 
-          {/* Mobile Menu Button */}
-          <button 
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 text-slate-700 hover:text-brand transition-colors cursor-pointer rounded-lg hover:bg-slate-50"
-            aria-label="Toggle navigation menu"
-          >
-            {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-          </button>
-        </div>
+              {/* Desktop Navigation */}
+              <nav className="hidden md:flex items-center gap-8">
+                <button 
+                  onClick={() => navigateTo('forside')} 
+                  className={`font-medium transition-colors cursor-pointer ${currentView === 'forside' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
+                >
+                  Forside
+                </button>
+                <button 
+                  onClick={() => navigateTo('kurser')} 
+                  className={`font-medium transition-colors cursor-pointer ${currentView === 'kurser' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
+                >
+                  Kurser
+                </button>
+                <button 
+                  onClick={() => navigateTo('om')} 
+                  className={`font-medium transition-colors cursor-pointer ${currentView === 'om' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
+                >
+                  Om
+                </button>
+                <button 
+                  onClick={() => navigateTo('videoer')} 
+                  onMouseEnter={prefetchPublishedVideos}
+                  onFocus={prefetchPublishedVideos}
+                  className={`font-medium transition-colors cursor-pointer ${currentView === 'videoer' ? 'text-brand font-semibold' : 'text-slate-600 hover:text-brand'}`}
+                >
+                  Videoer
+                </button>
+              </nav>
 
-        {/* Mobile Navigation Dropdown */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="md:hidden bg-white border-b border-slate-100 overflow-hidden px-6 py-4 flex flex-col gap-2 shadow-lg"
-            >
+              {/* Mobile Menu Button */}
               <button 
-                onClick={() => navigateTo('forside')} 
-                className={`text-left py-2 px-3 rounded-lg font-medium transition-colors cursor-pointer ${currentView === 'forside' ? 'text-brand bg-brand/5 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand'}`}
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="md:hidden p-2 text-slate-700 hover:text-brand transition-colors cursor-pointer rounded-lg hover:bg-slate-50"
+                aria-label="Toggle navigation menu"
               >
-                Forside
+                {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
               </button>
-              <button 
-                onClick={() => navigateTo('kurser')} 
-                className={`text-left py-2 px-3 rounded-lg font-medium transition-colors cursor-pointer ${currentView === 'kurser' ? 'text-brand bg-brand/5 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand'}`}
-              >
-                Kurser
-              </button>
-              <button 
-                onClick={() => navigateTo('om')} 
-                className={`text-left py-2 px-3 rounded-lg font-medium transition-colors cursor-pointer ${currentView === 'om' ? 'text-brand bg-brand/5 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand'}`}
-              >
-                Om
-              </button>
-              <button 
-                onClick={() => navigateTo('videoer')} 
-                className={`text-left py-2 px-3 rounded-lg font-medium transition-colors cursor-pointer ${currentView === 'videoer' ? 'text-brand bg-brand/5 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand'}`}
-              >
-                Videoer
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            </div>
+
+            {/* Mobile Navigation Dropdown */}
+            <AnimatePresence>
+              {mobileMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="md:hidden bg-white border-b border-slate-100 overflow-hidden px-6 py-4 flex flex-col gap-2 shadow-lg"
+                >
+                  <button 
+                    onClick={() => navigateTo('forside')} 
+                    className={`text-left py-2 px-3 rounded-lg font-medium transition-colors cursor-pointer ${currentView === 'forside' ? 'text-brand bg-brand/5 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand'}`}
+                  >
+                    Forside
+                  </button>
+                  <button 
+                    onClick={() => navigateTo('kurser')} 
+                    className={`text-left py-2 px-3 rounded-lg font-medium transition-colors cursor-pointer ${currentView === 'kurser' ? 'text-brand bg-brand/5 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand'}`}
+                  >
+                    Kurser
+                  </button>
+                  <button 
+                    onClick={() => navigateTo('om')} 
+                    className={`text-left py-2 px-3 rounded-lg font-medium transition-colors cursor-pointer ${currentView === 'om' ? 'text-brand bg-brand/5 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand'}`}
+                  >
+                    Om
+                  </button>
+                  <button 
+                    onClick={() => navigateTo('videoer')} 
+                    className={`text-left py-2 px-3 rounded-lg font-medium transition-colors cursor-pointer ${currentView === 'videoer' ? 'text-brand bg-brand/5 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-brand'}`}
+                  >
+                    Videoer
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </>
+        )}
       </header>
 
       <main className="flex-grow pt-20 flex flex-col">
@@ -353,10 +380,7 @@ function AppContent() {
             </motion.div>
           </section>
         ) : currentView === 'admin' ? (
-          <AdminView
-            onViewCourses={() => navigateTo('kurser')}
-            onViewVideos={() => navigateTo('videoer')}
-          />
+          <AdminView />
         ) : currentView === 'om' ? (
           <section className="py-16 lg:py-24">
             <motion.div 
@@ -549,86 +573,88 @@ function AppContent() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-slate-900 text-white py-20 mt-auto">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid md:grid-cols-3 gap-12 mb-16">
-            <div>
-              <button onClick={() => navigateTo('forside')} className="flex items-center gap-2 mb-4 cursor-pointer">
-                <img 
-                  src="https://res.cloudinary.com/duoz7qnsj/image/upload/v1775205367/Logo_kxswjc.png" 
-                  alt="Vivforto Logo" 
-                  className="h-10 w-auto brightness-0 invert"
-                  referrerPolicy="no-referrer"
-                />
-              </button>
-              <p className="text-slate-400">Viden om livet</p>
-            </div>
-            
-            <div>
-              <h4 className="text-lg font-bold mb-6">Navigation</h4>
-              <ul className="space-y-4 text-slate-400">
-                <li>
-                  <button onClick={() => navigateTo('forside')} className="hover:text-white transition-colors cursor-pointer">
-                    Forside
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('kurser')} className="hover:text-white transition-colors cursor-pointer">
-                    Kurser
-                  </button>
-                </li>
-                <li>
-                  <button onClick={() => navigateTo('om')} className="hover:text-white transition-colors cursor-pointer">
-                    Om
-                  </button>
-                </li>
-                <li>
-                  <button
-                    onClick={() => navigateTo('videoer')}
-                    onMouseEnter={prefetchPublishedVideos}
-                    onFocus={prefetchPublishedVideos}
-                    className="hover:text-white transition-colors cursor-pointer"
-                  >
-                    Videoer
-                  </button>
-                </li>
-              </ul>
+      {currentView !== 'admin' && (
+        <footer className="bg-slate-900 text-white py-20 mt-auto">
+          <div className="max-w-7xl mx-auto px-6">
+            <div className="grid md:grid-cols-3 gap-12 mb-16">
+              <div>
+                <button onClick={() => navigateTo('forside')} className="flex items-center gap-2 mb-4 cursor-pointer">
+                  <img 
+                    src="https://res.cloudinary.com/duoz7qnsj/image/upload/v1775205367/Logo_kxswjc.png" 
+                    alt="Vivforto Logo" 
+                    className="h-10 w-auto brightness-0 invert"
+                    referrerPolicy="no-referrer"
+                  />
+                </button>
+                <p className="text-slate-400">Viden om livet</p>
+              </div>
+              
+              <div>
+                <h4 className="text-lg font-bold mb-6">Navigation</h4>
+                <ul className="space-y-4 text-slate-400">
+                  <li>
+                    <button onClick={() => navigateTo('forside')} className="hover:text-white transition-colors cursor-pointer">
+                      Forside
+                    </button>
+                  </li>
+                  <li>
+                    <button onClick={() => navigateTo('kurser')} className="hover:text-white transition-colors cursor-pointer">
+                      Kurser
+                    </button>
+                  </li>
+                  <li>
+                    <button onClick={() => navigateTo('om')} className="hover:text-white transition-colors cursor-pointer">
+                      Om
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      onClick={() => navigateTo('videoer')}
+                      onMouseEnter={prefetchPublishedVideos}
+                      onFocus={prefetchPublishedVideos}
+                      className="hover:text-white transition-colors cursor-pointer"
+                    >
+                      Videoer
+                    </button>
+                  </li>
+                </ul>
+              </div>
+
+              <div>
+                <h4 className="text-lg font-bold mb-6">Kontakt</h4>
+                <ul className="space-y-4 text-slate-400">
+                  <li className="flex items-center gap-2">
+                    <Mail className="w-4 h-4" />
+                    <button 
+                      onClick={() => {
+                        const user = "kenneth";
+                        const domain = "vivforto.dk";
+                        window.open(`mailto:${user}@${domain}`, '_blank');
+                      }}
+                      className="hover:text-white transition-colors cursor-pointer text-left"
+                    >
+                      kenneth@vivforto.dk
+                    </button>
+                  </li>
+                  <li>CVR: 39676885</li>
+                  <li className="flex items-center gap-2">
+                    <Youtube className="w-4 h-4" />
+                    <a href="https://youtu.be/IIslA5y3VQw" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">YouTube</a>
+                  </li>
+                </ul>
+              </div>
             </div>
 
-            <div>
-              <h4 className="text-lg font-bold mb-6">Kontakt</h4>
-              <ul className="space-y-4 text-slate-400">
-                <li className="flex items-center gap-2">
-                  <Mail className="w-4 h-4" />
-                  <button 
-                    onClick={() => {
-                      const user = "kenneth";
-                      const domain = "vivforto.dk";
-                      window.open(`mailto:${user}@${domain}`, '_blank');
-                    }}
-                    className="hover:text-white transition-colors cursor-pointer text-left"
-                  >
-                    kenneth@vivforto.dk
-                  </button>
-                </li>
-                <li>CVR: 39676885</li>
-                <li className="flex items-center gap-2">
-                  <Youtube className="w-4 h-4" />
-                  <a href="https://youtu.be/IIslA5y3VQw" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">YouTube</a>
-                </li>
-              </ul>
+            <div className="pt-8 border-t border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-500">
+              <p>© 2024 Vivforto. Alle rettigheder forbeholdes.</p>
+              <div className="flex items-center gap-8">
+                <a href="#" className="hover:text-white transition-colors">Privatlivspolitik</a>
+                <a href="#" className="hover:text-white transition-colors">Vilkår</a>
+              </div>
             </div>
           </div>
-
-          <div className="pt-8 border-t border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-500">
-            <p>© 2024 Vivforto. Alle rettigheder forbeholdes.</p>
-            <div className="flex items-center gap-8">
-              <a href="#" className="hover:text-white transition-colors">Privatlivspolitik</a>
-              <a href="#" className="hover:text-white transition-colors">Vilkår</a>
-            </div>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      )}
     </div>
   );
 }
