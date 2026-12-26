@@ -79,6 +79,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setAuthError(
           'Browseren blokerede login-vinduet. Tillad venligst pop-op-vinduer for denne side og prøv igen.',
         );
+      } else if (code === 'auth/unauthorized-domain') {
+        const currentHost =
+          typeof window !== 'undefined' && window.location.hostname
+            ? window.location.hostname
+            : 'dette domæne';
+        setAuthError(
+          `Domænet "${currentHost}" er endnu ikke godkendt til login i Firebase. Tilføj domænet under Authentication → Settings → Authorized domains i Firebase Console og prøv igen.`,
+        );
+      } else if (code === 'auth/network-request-failed') {
+        setAuthError(
+          'Kunne ikke oprette forbindelse til login-tjenesten. Tjek din internetforbindelse og prøv igen.',
+        );
+      } else if (code === 'auth/operation-not-allowed') {
+        setAuthError('Google-login er ikke aktiveret i Firebase-projektet.');
       } else {
         setAuthError('Login mislykkedes. Prøv igen om et øjeblik.');
       }
