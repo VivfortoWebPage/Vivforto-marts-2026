@@ -5,7 +5,13 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { ArrowRight, Mail, Youtube, ExternalLink, Play, X, CheckCircle2, Menu } from "lucide-react";
+import { ArrowRight, Mail, Youtube, ExternalLink, X, Menu, AlertCircle } from "lucide-react";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { CourseCard } from "./components/CourseCard";
+import { AdminView } from "./components/AdminView";
+import { subscribePublishedCourses } from "./services/courses";
+import { Course } from "./types/course";
 
 interface Video {
   id: string;
@@ -174,10 +180,17 @@ const RegistrationModal = ({ isOpen, onClose, courseTitle, courseDate }: { isOpe
   );
 };
 
-export default function App() {
+type ViewType = 'forside' | 'kurser' | 'om' | 'videoer' | 'admin';
+
+function AppContent() {
+  const { isAdmin } = useAuth();
   const [modalConfig, setModalConfig] = useState({ isOpen: false, courseTitle: "", courseDate: "" });
-  const [currentView, setCurrentView] = useState<'forside' | 'kurser' | 'om' | 'videoer'>('forside');
+  const [currentView, setCurrentView] = useState<ViewType>('forside');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const [publishedCourses, setPublishedCourses] = useState<Course[]>([]);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [coursesError, setCoursesError] = useState<string | null>(null);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -191,6 +204,9 @@ export default function App() {
       } else if (hash === "#om") {
         setCurrentView("om");
         window.scrollTo(0, 0);
+      } else if (hash === "#admin") {
+        setCurrentView("admin");
+        window.scrollTo(0, 0);
       } else if (hash === "#forside") {
         setCurrentView("forside");
         window.scrollTo(0, 0);
@@ -203,11 +219,28 @@ export default function App() {
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
+  useEffect(() => {
+    if (currentView !== 'kurser') return;
+    setCoursesLoading(true);
+    setCoursesError(null);
+    const unsubscribe = subscribePublishedCourses(
+      (courses) => {
+        setPublishedCourses(courses);
+        setCoursesLoading(false);
+      },
+      () => {
+        setCoursesError("Kunne ikke hente kurser lige nu. Prøv venligst at genindlæse siden.");
+        setCoursesLoading(false);
+      },
+    );
+    return unsubscribe;
+  }, [currentView]);
+
   const openModal = (courseTitle: string, courseDate: string) => {
     setModalConfig({ isOpen: true, courseTitle, courseDate });
   };
 
-  const navigateTo = (view: 'forside' | 'kurser' | 'om' | 'videoer') => {
+  const navigateTo = (view: ViewType) => {
     setCurrentView(view);
     setMobileMenuOpen(false);
     window.location.hash = view;
@@ -312,7 +345,7 @@ export default function App() {
         </AnimatePresence>
       </header>
 
-      <main className="flex-grow pt-20">
+      <main className="flex-grow pt-20 flex flex-col">
         {currentView === 'forside' ? (
           <section className="py-16 lg:py-24">
             <motion.div 
@@ -353,75 +386,85 @@ export default function App() {
               <div className="text-center mb-20">
                 <SectionLabel>VIVFORTOS KURSER</SectionLabel>
                 <h1 className="text-4xl lg:text-5xl font-bold text-slate-900">Kurser på flere niveauer</h1>
+                {isAdmin && (
+                  <div className="mt-5">
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('admin')}
+                      className="text-sm font-medium text-brand hover:underline cursor-pointer"
+                    >
+                      Administrer kurser i Admin
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {/* Beginner Course */}
-              <div className="grid lg:grid-cols-2 gap-16 items-center mb-32">
-                <img 
-                  src="https://res.cloudinary.com/duoz7qnsj/image/upload/v1775196457/WebBillede-2_qj7pwp.png" 
-                  alt="En introduktion til Martinus Åndsvidenskab" 
-                  className="rounded-3xl shadow-xl w-full aspect-video object-cover"
-                  referrerPolicy="no-referrer"
-                />
-                <div>
-                  <SectionLabel>BEGYNDER</SectionLabel>
-                  <h3 className="text-3xl font-bold mb-6">En introduktion til Martinus Åndsvidenskab</h3>
-                  <div className="grid grid-cols-2 gap-4 mb-8 text-sm text-slate-500">
-                    <div><span className="font-semibold text-slate-700">Dato og tid:</span> 29. november 2026 kl. 9-15</div>
-                    <div><span className="font-semibold text-slate-700">Pris:</span> Gratis</div>
-                    <div><span className="font-semibold text-slate-700">Sted:</span> MI</div>
-                    <div><span className="font-semibold text-slate-700">Adresse:</span> Mariendalsvej 96, Frederiksberg</div>
-                  </div>
-                  <p className="text-slate-600 mb-8 leading-relaxed">
-                    Dette 1-dags-kursus er en let og praktisk introduktion til åndsvidenskaben. Vi kombinerer teori og øvelser og dykker ned i tre spændende hovedtemaer:
-                  </p>
-                  <ul className="space-y-4 mb-10">
-                    <li className="flex items-start gap-3">
-                      <div className="w-1.5 h-1.5 rounded-full bg-brand mt-2" />
-                      <p className="text-slate-600 font-medium">Den fysiske verden: <span className="font-normal">Lær at skelne mellem objektive fakta og de subjektive historier, du selv danner.</span></p>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <div className="w-1.5 h-1.5 rounded-full bg-brand mt-2" />
-                      <p className="text-slate-600 font-medium">De seks superkræfter: <span className="font-normal">Forstå din livskraft gennem energierne instinkt, tyngde, følelse, intelligens, intuition og hukommelse.</span></p>
-                    </li>
-                    <li className="flex items-start gap-3">
-                      <div className="w-1.5 h-1.5 rounded-full bg-brand mt-2" />
-                      <p className="text-slate-600 font-medium">Hvem er vi? <span className="font-normal">Bliv klogere på, hvordan vi selv er medskabere af vores oplevelser. Kend din personlighedstype og dine egne præferencer.</span></p>
-                    </li>
-                  </ul>
-                  <Button onClick={() => openModal("En introduktion til Martinus Åndsvidenskab", "29. november 2026 kl. 9-15")}>
-                    Tilmeld <ArrowRight className="w-4 h-4" />
-                  </Button>
+              {coursesError ? (
+                <div className="max-w-xl mx-auto text-center py-12 px-6 rounded-2xl border border-slate-200 bg-slate-50">
+                  <AlertCircle className="w-7 h-7 text-red-500 mx-auto mb-3" />
+                  <p className="text-slate-700 font-medium mb-4">{coursesError}</p>
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="text-sm font-medium text-brand hover:underline cursor-pointer"
+                  >
+                    Genindlæs siden
+                  </button>
                 </div>
-              </div>
-
-              {/* Advanced Course */}
-              <div className="grid lg:grid-cols-2 gap-16 items-center">
-                <div className="order-2 lg:order-1">
-                  <SectionLabel>FORTSÆTTER</SectionLabel>
-                  <h3 className="text-3xl font-bold mb-6">Avanceret kursus i Martinus Åndsvidenskab</h3>
-                  <div className="grid grid-cols-2 gap-4 mb-8 text-sm text-slate-500">
-                    <div><span className="font-semibold text-slate-700">Dato:</span> Oplysning følger</div>
-                    <div><span className="font-semibold text-slate-700">By:</span> Oplysning følger</div>
-                    <div><span className="font-semibold text-slate-700">Adresse:</span> Oplysning følger</div>
-                    <div><span className="font-semibold text-slate-700">Pris:</span> Oplysning følger</div>
-                  </div>
-                  <p className="text-slate-600 mb-8 leading-relaxed">
-                    Dette kursus tilbyder en grundig og trinvis gennemgang af de vigtigste kosmiske analyser. Med afsæt i Martinus tanker og Per Bruus-Jensens metodik forklares begreberne ud fra en naturvidenskabelig vinkel. Vi følger en 'abstraktionsmodel', der guider dig sikkert fra det konkrete til det abstrakte.
-                  </p>
-                  <Button onClick={() => openModal("Avanceret kursus i Martinus Åndsvidenskab", "Oplysning følger")}>
-                    Tilmeld <ArrowRight className="w-4 h-4" />
-                  </Button>
+              ) : coursesLoading ? (
+                <div className="space-y-24">
+                  {[0, 1].map((idx) => (
+                    <div key={idx} className="grid lg:grid-cols-2 gap-16 items-center animate-pulse">
+                      <div
+                        className={`rounded-3xl bg-slate-200 w-full aspect-video ${
+                          idx % 2 === 1 ? 'order-1 lg:order-2' : ''
+                        }`}
+                      />
+                      <div className={`space-y-4 ${idx % 2 === 1 ? 'order-2 lg:order-1' : ''}`}>
+                        <div className="h-3 w-24 bg-slate-200 rounded" />
+                        <div className="h-9 w-3/4 bg-slate-200 rounded" />
+                        <div className="grid grid-cols-2 gap-4 py-3">
+                          <div className="h-4 bg-slate-100 rounded" />
+                          <div className="h-4 bg-slate-100 rounded" />
+                          <div className="h-4 bg-slate-100 rounded" />
+                          <div className="h-4 bg-slate-100 rounded" />
+                        </div>
+                        <div className="h-20 bg-slate-100 rounded" />
+                        <div className="h-11 w-32 bg-slate-200 rounded-lg" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                <img 
-                  src="https://res.cloudinary.com/duoz7qnsj/image/upload/v1775196650/WebBillede-3_wtyogw.png" 
-                  alt="Avanceret kursus i Martinus Åndsvidenskab" 
-                  className="rounded-3xl shadow-xl w-full aspect-video object-cover order-1 lg:order-2"
-                  referrerPolicy="no-referrer"
-                />
-              </div>
+              ) : publishedCourses.length === 0 ? (
+                <div className="max-w-xl mx-auto text-center py-14 px-6 rounded-2xl border border-slate-200 bg-slate-50/70">
+                  <h2 className="text-xl font-bold text-slate-900 mb-3">
+                    Ingen planlagte kurser lige nu
+                  </h2>
+                  <p className="text-slate-600 leading-relaxed mb-6">
+                    Der er i øjeblikket ingen offentliggjorte kurser på listen. Kontakt os gerne på{' '}
+                    <span className="font-medium text-slate-800">kenneth@vivforto.dk</span> for at høre om kommende hold.
+                  </p>
+                  {isAdmin && (
+                    <Button onClick={() => navigateTo('admin')} className="mx-auto">
+                      Gå til Admin for at oprette eller importere kurser <ArrowRight className="w-4 h-4" />
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                publishedCourses.map((course, idx) => (
+                  <CourseCard
+                    key={course.id}
+                    course={course}
+                    index={idx}
+                    isLast={idx === publishedCourses.length - 1}
+                    onRegister={openModal}
+                  />
+                ))
+              )}
             </motion.div>
           </section>
+        ) : currentView === 'admin' ? (
+          <AdminView onViewCourses={() => navigateTo('kurser')} />
         ) : currentView === 'om' ? (
           <section className="py-16 lg:py-24">
             <motion.div 
@@ -661,13 +704,30 @@ export default function App() {
 
           <div className="pt-8 border-t border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-500">
             <p>© 2024 Vivforto. Alle rettigheder forbeholdes.</p>
-            <div className="flex gap-8">
+            <div className="flex items-center gap-8">
               <a href="#" className="hover:text-white transition-colors">Privatlivspolitik</a>
               <a href="#" className="hover:text-white transition-colors">Vilkår</a>
+              <button
+                type="button"
+                onClick={() => navigateTo('admin')}
+                className="hover:text-white transition-colors cursor-pointer"
+              >
+                {isAdmin ? 'Admin (logget ind)' : 'Admin'}
+              </button>
             </div>
           </div>
         </div>
       </footer>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </ErrorBoundary>
   );
 }

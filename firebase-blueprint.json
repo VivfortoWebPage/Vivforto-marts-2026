@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "Course": {
+      "title": "Course",
+      "description": "A Vivforto course displayed on the Kurser tab and managed by the verified administrator.",
+      "type": "object",
+      "properties": {
+        "level": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Course level label displayed above the title (e.g., BEGYNDER, FORTSÆTTER)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Course title."
+        },
+        "dateTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Date and time text shown in the course metadata grid and registration modal."
+        },
+        "price": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Course price text (e.g., Gratis)."
+        },
+        "location": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Venue or city name (e.g., MI, København)."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Physical address of the course."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "Main descriptive text for the course."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Optional bounded list (max 10 items) of course highlight bullet points, each with title (1-120 chars) and text (1-500 chars)."
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "pattern": "^https://.*",
+          "description": "HTTPS URL for the course illustration/photo."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether the course is publicly visible on the Kurser tab."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Non-negative numeric sort order (0 to 10000) determining display order."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the verified admin who created the course."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the course was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the course was last updated."
+        }
+      },
+      "required": [
+        "level",
+        "title",
+        "dateTime",
+        "price",
+        "location",
+        "address",
+        "description",
+        "highlights",
+        "imageUrl",
+        "isPublished",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/courses/{courseId}": {
+      "schema": {
+        "$ref": "#/entities/Course"
+      },
+      "description": "Collection of Vivforto courses. Public visitors can only read published courses; only verified kenneth@vivforto.dk can read drafts and perform writes."
+    }
+  }
+}

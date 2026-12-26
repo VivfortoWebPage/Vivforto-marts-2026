@@ -1,0 +1,121 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'kenneth@vivforto.dk';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHighlightItem(item) {
+      return item is map
+        && item.keys().hasAll(['title', 'text'])
+        && item.keys().hasOnly(['title', 'text'])
+        && item.title is string && item.title.size() >= 1 && item.title.size() <= 120
+        && item.text is string && item.text.size() >= 1 && item.text.size() <= 500;
+    }
+
+    function isValidHighlights(list) {
+      return list is list
+        && list.size() <= 10
+        && (list.size() == 0 || isValidHighlightItem(list[0]))
+        && (list.size() < 2 || isValidHighlightItem(list[1]))
+        && (list.size() < 3 || isValidHighlightItem(list[2]))
+        && (list.size() < 4 || isValidHighlightItem(list[3]))
+        && (list.size() < 5 || isValidHighlightItem(list[4]))
+        && (list.size() < 6 || isValidHighlightItem(list[5]))
+        && (list.size() < 7 || isValidHighlightItem(list[6]))
+        && (list.size() < 8 || isValidHighlightItem(list[7]))
+        && (list.size() < 9 || isValidHighlightItem(list[8]))
+        && (list.size() < 10 || isValidHighlightItem(list[9]));
+    }
+
+    function isValidCourse(data) {
+      return data.keys().hasAll([
+          'level', 'title', 'dateTime', 'price', 'location', 'address',
+          'description', 'highlights', 'imageUrl', 'isPublished', 'sortOrder',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'level', 'title', 'dateTime', 'price', 'location', 'address',
+          'description', 'highlights', 'imageUrl', 'isPublished', 'sortOrder',
+          'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.level is string && data.level.size() >= 1 && data.level.size() <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.dateTime is string && data.dateTime.size() >= 1 && data.dateTime.size() <= 120
+        && data.price is string && data.price.size() >= 1 && data.price.size() <= 60
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 80
+        && data.address is string && data.address.size() >= 1 && data.address.size() <= 160
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 2000
+        && isValidHighlights(data.highlights)
+        && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500 && data.imageUrl.matches('^https://.*')
+        && data.isPublished is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /courses/{courseId} {
+      // Public visitors can read published courses; only verified admin can read drafts
+      allow get: if isValidId(courseId) && (isAdmin() || (resource != null && existing().isPublished == true));
+      allow list: if resource.data.isPublished == true || isAdmin();
+
+      // Only verified kenneth@vivforto.dk can create courses with strict schema & server timestamps
+      allow create: if isAdmin()
+        && isValidId(courseId)
+        && isValidCourse(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Only verified kenneth@vivforto.dk can update courses with strict schema, immutability & action allowlists
+      allow update: if isSignedIn()
+        && isValidCourse(incoming())
+        && isValidId(courseId)
+        && isAdmin()
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Full or partial course edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'level', 'title', 'dateTime', 'price', 'location', 'address',
+            'description', 'highlights', 'imageUrl', 'isPublished', 'sortOrder', 'updatedAt'
+          ]) ||
+          // Action: Toggle visibility (publish / draft)
+          incoming().diff(existing()).affectedKeys().hasOnly(['isPublished', 'updatedAt']) ||
+          // Action: Reorder course
+          incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt'])
+        );
+
+      // Only verified kenneth@vivforto.dk can delete courses
+      allow delete: if isAdmin() && isValidId(courseId);
+    }
+  }
+}
