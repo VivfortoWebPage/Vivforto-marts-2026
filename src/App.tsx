@@ -625,14 +625,6 @@ function AppContent() {
             <div className="flex items-center gap-8">
               <a href="#" className="hover:text-white transition-colors">Privatlivspolitik</a>
               <a href="#" className="hover:text-white transition-colors">Vilkår</a>
-              <a
-                href="#admin"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-white transition-colors"
-              >
-                {isAdmin ? 'Admin (logget ind)' : 'Admin'}
-              </a>
             </div>
           </div>
         </div>
