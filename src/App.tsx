@@ -27,16 +27,17 @@ const SectionLabel = ({ children }: { children: React.ReactNode }) => (
   </span>
 );
 
-const Button = ({ children, className = "", onClick }: { children: React.ReactNode; className?: string; onClick?: () => void }) => (
-  <button 
-    onClick={onClick}
-    className={`bg-brand hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium flex items-center gap-2 transition-colors ${className}`}
-  >
-    {children}
-  </button>
-);
-
 type ViewType = 'forside' | 'kurser' | 'om' | 'videoer' | 'admin';
+
+function getViewFromHash(): ViewType {
+  if (typeof window === 'undefined') return 'forside';
+  const hash = window.location.hash;
+  if (hash === '#videoer') return 'videoer';
+  if (hash === '#kurser' || hash === '#kursus') return 'kurser';
+  if (hash === '#om') return 'om';
+  if (hash === '#admin') return 'admin';
+  return 'forside';
+}
 
 function AppContent() {
   const { isAdmin } = useAuth();
@@ -46,7 +47,7 @@ function AppContent() {
     courseTitle: "",
     courseDate: "",
   });
-  const [currentView, setCurrentView] = useState<ViewType>('forside');
+  const [currentView, setCurrentView] = useState<ViewType>(() => getViewFromHash());
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const [publishedCourses, setPublishedCourses] = useState<Course[]>([]);
@@ -63,27 +64,9 @@ function AppContent() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = window.location.hash;
-      if (hash === "#videoer") {
-        setCurrentView("videoer");
-        window.scrollTo(0, 0);
-      } else if (hash === "#kurser" || hash === "#kursus") {
-        setCurrentView("kurser");
-        window.scrollTo(0, 0);
-      } else if (hash === "#om") {
-        setCurrentView("om");
-        window.scrollTo(0, 0);
-      } else if (hash === "#admin") {
-        setCurrentView("admin");
-        window.scrollTo(0, 0);
-      } else if (hash === "#forside") {
-        setCurrentView("forside");
-        window.scrollTo(0, 0);
-      } else {
-        setCurrentView("forside");
-      }
+      setCurrentView(getViewFromHash());
+      window.scrollTo(0, 0);
     };
-    handleHashChange();
     window.addEventListener("hashchange", handleHashChange);
     return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
@@ -346,9 +329,14 @@ function AppContent() {
                     <span className="font-medium text-slate-800">kenneth@vivforto.dk</span> for at høre om kommende hold.
                   </p>
                   {isAdmin && (
-                    <Button onClick={() => navigateTo('admin')} className="mx-auto">
+                    <a
+                      href="#admin"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-brand hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium inline-flex items-center gap-2 transition-colors"
+                    >
                       Gå til Admin for at oprette eller importere kurser <ArrowRight className="w-4 h-4" />
-                    </Button>
+                    </a>
                   )}
                 </div>
               ) : (
@@ -538,9 +526,14 @@ function AppContent() {
                     Der er i øjeblikket ingen videoer på listen. Kig forbi igen snart eller besøg vores YouTube-kanal.
                   </p>
                   {isAdmin && (
-                    <Button onClick={() => navigateTo('admin')} className="mx-auto">
+                    <a
+                      href="#admin"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="bg-brand hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium inline-flex items-center gap-2 transition-colors"
+                    >
                       Gå til Admin for at tilføje eller importere videoer <ArrowRight className="w-4 h-4" />
-                    </Button>
+                    </a>
                   )}
                 </div>
               ) : (
@@ -632,13 +625,14 @@ function AppContent() {
             <div className="flex items-center gap-8">
               <a href="#" className="hover:text-white transition-colors">Privatlivspolitik</a>
               <a href="#" className="hover:text-white transition-colors">Vilkår</a>
-              <button
-                type="button"
-                onClick={() => navigateTo('admin')}
-                className="hover:text-white transition-colors cursor-pointer"
+              <a
+                href="#admin"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-white transition-colors"
               >
                 {isAdmin ? 'Admin (logget ind)' : 'Admin'}
-              </button>
+              </a>
             </div>
           </div>
         </div>
