@@ -298,17 +298,6 @@ function AppContent() {
               <div className="text-center mb-20">
                 <SectionLabel>VIVFORTOS KURSER</SectionLabel>
                 <h1 className="text-4xl lg:text-5xl font-bold text-slate-900">Kurser på flere niveauer</h1>
-                {isAdmin && (
-                  <div className="mt-5">
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('admin')}
-                      className="text-sm font-medium text-brand hover:underline cursor-pointer"
-                    >
-                      Administrer kurser i Admin
-                    </button>
-                  </div>
-                )}
               </div>
 
               {coursesError ? (
@@ -510,17 +499,6 @@ function AppContent() {
                 <p className="text-lg text-slate-600 max-w-2xl leading-relaxed">
                   Udforsk de seneste videoer og oplæg om Martinus Åndsvidenskab og brobygningen til naturvidenskab.
                 </p>
-                {isAdmin && (
-                  <div className="mt-4">
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('admin')}
-                      className="text-sm font-medium text-brand hover:underline cursor-pointer"
-                    >
-                      Administrer videoer i Admin
-                    </button>
-                  </div>
-                )}
               </div>
 
               {videosError ? (
