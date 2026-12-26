@@ -12,53 +12,9 @@ import { CourseCard } from "./components/CourseCard";
 import { AdminView } from "./components/AdminView";
 import { RegistrationModal } from "./components/RegistrationModal";
 import { subscribePublishedCourses } from "./services/courses";
+import { subscribePublishedVideos } from "./services/videos";
 import { Course } from "./types/course";
-
-interface Video {
-  id: string;
-  title: string;
-  description: string;
-  youtubeUrl: string;
-  embedUrl: string;
-}
-
-const VIDEOS: Video[] = [
-  {
-    id: "IIslA5y3VQw",
-    title: "Introduktion til Vivforto",
-    description: "Hør om Vivforto og missionen om at bygge bro mellem naturvidenskab og Martinus' åndsvidenskab.",
-    youtubeUrl: "https://youtu.be/IIslA5y3VQw",
-    embedUrl: "https://www.youtube.com/embed/IIslA5y3VQw"
-  },
-  {
-    id: "xB_egTOP8TY",
-    title: "1. Vor oplevelse af verden",
-    description: "Rejsen begynder her...",
-    youtubeUrl: "https://youtu.be/xB_egTOP8TY",
-    embedUrl: "https://www.youtube.com/embed/xB_egTOP8TY"
-  },
-  {
-    id: "MS727GgG1c8",
-    title: "2. Den fysiske verden",
-    description: "Hvordan kan man beskrive den fysiske verden?",
-    youtubeUrl: "https://youtu.be/MS727GgG1c8",
-    embedUrl: "https://www.youtube.com/embed/MS727GgG1c8"
-  },
-  {
-    id: "9qZxhATv118",
-    title: "3. De fem bevægelsesarter",
-    description: "Hvad er bevægelse?",
-    youtubeUrl: "https://youtu.be/9qZxhATv118",
-    embedUrl: "https://www.youtube.com/embed/9qZxhATv118"
-  },
-  {
-    id: "wp786SORL4U",
-    title: "4. Stambevægelse, rum, tid, forvandling og materie",
-    description: "Hvordan vi subjektivt oplever noget objektivt",
-    youtubeUrl: "https://youtu.be/wp786SORL4U",
-    embedUrl: "https://www.youtube.com/embed/wp786SORL4U"
-  }
-];
+import { getYouTubeEmbedUrl, getYouTubeWatchUrl, VideoItem } from "./types/video";
 
 const SectionLabel = ({ children }: { children: React.ReactNode }) => (
   <span className="text-brand text-xs font-semibold tracking-widest uppercase mb-4 block">
@@ -91,6 +47,10 @@ function AppContent() {
   const [publishedCourses, setPublishedCourses] = useState<Course[]>([]);
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [coursesError, setCoursesError] = useState<string | null>(null);
+
+  const [publishedVideos, setPublishedVideos] = useState<VideoItem[]>([]);
+  const [videosLoading, setVideosLoading] = useState(true);
+  const [videosError, setVideosError] = useState<string | null>(null);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -131,6 +91,23 @@ function AppContent() {
       () => {
         setCoursesError("Kunne ikke hente kurser lige nu. Prøv venligst at genindlæse siden.");
         setCoursesLoading(false);
+      },
+    );
+    return unsubscribe;
+  }, [currentView]);
+
+  useEffect(() => {
+    if (currentView !== 'videoer') return;
+    setVideosLoading(true);
+    setVideosError(null);
+    const unsubscribe = subscribePublishedVideos(
+      (videos) => {
+        setPublishedVideos(videos);
+        setVideosLoading(false);
+      },
+      () => {
+        setVideosError("Kunne ikke hente videoer lige nu. Prøv venligst at genindlæse siden.");
+        setVideosLoading(false);
       },
     );
     return unsubscribe;
@@ -365,7 +342,10 @@ function AppContent() {
             </motion.div>
           </section>
         ) : currentView === 'admin' ? (
-          <AdminView onViewCourses={() => navigateTo('kurser')} />
+          <AdminView
+            onViewCourses={() => navigateTo('kurser')}
+            onViewVideos={() => navigateTo('videoer')}
+          />
         ) : currentView === 'om' ? (
           <section className="py-16 lg:py-24">
             <motion.div 
@@ -496,41 +476,101 @@ function AppContent() {
                 <p className="text-lg text-slate-600 max-w-2xl leading-relaxed">
                   Udforsk de seneste videoer og oplæg om Martinus Åndsvidenskab og brobygningen til naturvidenskab.
                 </p>
+                {isAdmin && (
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={() => navigateTo('admin')}
+                      className="text-sm font-medium text-brand hover:underline cursor-pointer"
+                    >
+                      Administrer videoer i Admin
+                    </button>
+                  </div>
+                )}
               </div>
 
-              <div className="flex flex-col gap-10 max-w-4xl mx-auto">
-                {VIDEOS.map((video) => (
-                  <div key={video.id} className="bg-white rounded-3xl p-6 shadow-xl border border-slate-100 flex flex-col justify-between">
-                    <div>
-                      <div className="relative rounded-2xl overflow-hidden shadow-md aspect-video bg-slate-900 mb-6">
-                        <iframe 
-                          className="absolute inset-0 w-full h-full"
-                          src={video.embedUrl} 
-                          title={video.title} 
-                          frameBorder="0" 
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
-                          referrerPolicy="strict-origin-when-cross-origin" 
-                          allowFullScreen
-                        ></iframe>
+              {videosError ? (
+                <div className="max-w-xl mx-auto text-center py-12 px-6 rounded-2xl border border-slate-200 bg-slate-50">
+                  <AlertCircle className="w-7 h-7 text-red-500 mx-auto mb-3" />
+                  <p className="text-slate-700 font-medium mb-4">{videosError}</p>
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="text-sm font-medium text-brand hover:underline cursor-pointer"
+                  >
+                    Genindlæs siden
+                  </button>
+                </div>
+              ) : videosLoading ? (
+                <div className="flex flex-col gap-10 max-w-4xl mx-auto">
+                  {[0, 1].map((idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white rounded-3xl p-6 shadow-xl border border-slate-100 animate-pulse"
+                    >
+                      <div className="rounded-2xl aspect-video bg-slate-200 mb-6" />
+                      <div className="h-7 w-2/3 bg-slate-200 rounded mb-3" />
+                      <div className="h-4 w-full bg-slate-100 rounded mb-6" />
+                      <div className="pt-4 border-t border-slate-100">
+                        <div className="h-4 w-32 bg-slate-100 rounded" />
                       </div>
-                      <h2 className="text-2xl font-bold text-slate-900 mb-3">{video.title}</h2>
-                      <p className="text-slate-600 leading-relaxed mb-6">{video.description}</p>
                     </div>
-                    <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
-                      <a 
-                        href={video.youtubeUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer" 
-                        className="inline-flex items-center gap-2 text-brand font-medium hover:underline text-sm"
-                      >
-                        <Youtube className="w-4 h-4 text-red-600" />
-                        Åbn i YouTube
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                  ))}
+                </div>
+              ) : publishedVideos.length === 0 ? (
+                <div className="max-w-xl mx-auto text-center py-14 px-6 rounded-2xl border border-slate-200 bg-slate-50/70">
+                  <h2 className="text-xl font-bold text-slate-900 mb-3">
+                    Ingen videoer offentliggjort lige nu
+                  </h2>
+                  <p className="text-slate-600 leading-relaxed mb-6">
+                    Der er i øjeblikket ingen videoer på listen. Kig forbi igen snart eller besøg vores YouTube-kanal.
+                  </p>
+                  {isAdmin && (
+                    <Button onClick={() => navigateTo('admin')} className="mx-auto">
+                      Gå til Admin for at tilføje eller importere videoer <ArrowRight className="w-4 h-4" />
+                    </Button>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-10 max-w-4xl mx-auto">
+                  {publishedVideos.map((video) => (
+                    <div
+                      key={video.id}
+                      className="bg-white rounded-3xl p-6 shadow-xl border border-slate-100 flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="relative rounded-2xl overflow-hidden shadow-md aspect-video bg-slate-900 mb-6">
+                          <iframe
+                            className="absolute inset-0 w-full h-full"
+                            src={getYouTubeEmbedUrl(video.youtubeId)}
+                            title={video.title}
+                            frameBorder="0"
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                            referrerPolicy="strict-origin-when-cross-origin"
+                            allowFullScreen
+                          ></iframe>
+                        </div>
+                        <h2 className="text-2xl font-bold text-slate-900 mb-3">{video.title}</h2>
+                        <p className="text-slate-600 leading-relaxed mb-6 whitespace-pre-line">
+                          {video.description}
+                        </p>
+                      </div>
+                      <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                        <a
+                          href={getYouTubeWatchUrl(video.youtubeId)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-2 text-brand font-medium hover:underline text-sm"
+                        >
+                          <Youtube className="w-4 h-4 text-red-600" />
+                          Åbn i YouTube
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </motion.div>
           </section>
         )}

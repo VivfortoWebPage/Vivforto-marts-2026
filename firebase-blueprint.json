@@ -141,7 +141,7 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 30,
-          "pattern": "^[0-9+\\-()\\s]*$",
+          "pattern": "^[0-9+()\\s-]*$",
           "description": "Optional participant phone number."
         },
         "note": {
@@ -183,6 +183,66 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "A YouTube video displayed on the Videoer tab and managed exclusively by the verified administrator.",
+      "type": "object",
+      "properties": {
+        "youtubeId": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^[a-zA-Z0-9_\\-]{11}$",
+          "description": "Strict 11-character YouTube video ID used to derive official embed and watch URLs."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Video display title."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Short description shown below the embedded YouTube player."
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Whether the video is publicly visible on the Videoer tab."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Non-negative numeric sort order (0 to 10000) determining display order."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "UID of the verified admin who created the video."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the video was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the video was last updated."
+        }
+      },
+      "required": [
+        "youtubeId",
+        "title",
+        "description",
+        "isPublished",
+        "sortOrder",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -197,6 +257,12 @@
         "$ref": "#/entities/Registration"
       },
       "description": "PII-isolated course registrations. Public visitors may only create valid registrations referencing an existing published course; only verified kenneth@vivforto.dk may read, list, update status, or delete."
+    },
+    "/videos/{videoId}": {
+      "schema": {
+        "$ref": "#/entities/Video"
+      },
+      "description": "Collection of Vivforto YouTube videos displayed on the Videoer page. Public visitors can only read published videos; only verified kenneth@vivforto.dk can read drafts and perform writes."
     }
   }
 }

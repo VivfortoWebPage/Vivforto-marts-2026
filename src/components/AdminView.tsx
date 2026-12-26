@@ -28,27 +28,38 @@ import {
   updateCourse,
 } from '../services/courses';
 import { subscribeAllRegistrationsAdmin } from '../services/registrations';
+import { subscribeAllVideosAdmin } from '../services/videos';
 import { Course, CourseFormInput } from '../types/course';
 import { Registration } from '../types/registration';
+import { VideoItem } from '../types/video';
 import { AdminCourseEditor } from './AdminCourseEditor';
 import { AdminRegistrationsPanel } from './AdminRegistrationsPanel';
+import { AdminVideosPanel } from './AdminVideosPanel';
 import { CourseImage } from './CourseImage';
 
 interface AdminViewProps {
   onViewCourses: () => void;
+  onViewVideos: () => void;
 }
 
 type StatusFilter = 'all' | 'published' | 'draft';
 
-export function AdminView({ onViewCourses }: AdminViewProps) {
+export function AdminView({ onViewCourses, onViewVideos }: AdminViewProps) {
   const { user, authReady, isAdmin, authError, authBusy, signInAsAdmin, logout, clearAuthError } =
     useAuth();
 
-  const [adminSection, setAdminSection] = useState<'courses' | 'registrations'>('courses');
+  const [adminSection, setAdminSection] = useState<'courses' | 'videos' | 'registrations'>(
+    'courses',
+  );
 
   const [courses, setCourses] = useState<Course[]>([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [videos, setVideos] = useState<VideoItem[]>([]);
+  const [loadingVideos, setLoadingVideos] = useState(true);
+  const [videosError, setVideosError] = useState<string | null>(null);
+  const [videoEditorOpen, setVideoEditorOpen] = useState(false);
 
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loadingRegistrations, setLoadingRegistrations] = useState(true);
@@ -76,6 +87,8 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
     if (!authReady || !isAdmin) {
       setCourses([]);
       setLoadingCourses(false);
+      setVideos([]);
+      setLoadingVideos(false);
       setRegistrations([]);
       setLoadingRegistrations(false);
       return;
@@ -91,6 +104,21 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
       () => {
         setLoadError('Kunne ikke hente kurser fra databasen. Tjek din forbindelse og prøv igen.');
         setLoadingCourses(false);
+      },
+    );
+
+    setLoadingVideos(true);
+    setVideosError(null);
+    const unsubVideos = subscribeAllVideosAdmin(
+      (data) => {
+        setVideos(data);
+        setLoadingVideos(false);
+      },
+      () => {
+        setVideosError(
+          'Kunne ikke hente videoer fra databasen. Tjek din forbindelse og prøv igen.',
+        );
+        setLoadingVideos(false);
       },
     );
 
@@ -111,6 +139,7 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
 
     return () => {
       unsubCourses();
+      unsubVideos();
       unsubRegistrations();
     };
   }, [authReady, isAdmin]);
@@ -319,10 +348,19 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200">
           <div>
             <p className="text-xs text-slate-500 mb-1">
-              Vivforto / Admin / {adminSection === 'courses' ? 'Kurser' : 'Tilmeldinger'}
+              Vivforto / Admin /{' '}
+              {adminSection === 'courses'
+                ? 'Kurser'
+                : adminSection === 'videos'
+                  ? 'Videoer'
+                  : 'Tilmeldinger'}
             </p>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">
-              {adminSection === 'courses' ? 'Kursusadministration' : 'Kursustilmeldinger'}
+              {adminSection === 'courses'
+                ? 'Kursusadministration'
+                : adminSection === 'videos'
+                  ? 'Videoadministration'
+                  : 'Kursustilmeldinger'}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
               Logget ind som <span className="font-medium text-slate-700">{user?.email}</span>
@@ -332,10 +370,10 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={onViewCourses}
+              onClick={adminSection === 'videos' ? onViewVideos : onViewCourses}
               className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              Se Kurser
+              {adminSection === 'videos' ? 'Se Videoer' : 'Se Kurser'}
               <ExternalLink className="w-3.5 h-3.5" />
             </button>
             <button
@@ -363,11 +401,14 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
           </div>
         </div>
 
-        {/* Workspace Section Switcher: Kurser | Tilmeldinger */}
-        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-fit">
+        {/* Workspace Section Switcher: Kurser | Videoer | Tilmeldinger */}
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-fit">
           <button
             type="button"
-            onClick={() => setAdminSection('courses')}
+            onClick={() => {
+              setAdminSection('courses');
+              setVideoEditorOpen(false);
+            }}
             className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
               adminSection === 'courses'
                 ? 'bg-white text-slate-900 shadow-xs'
@@ -379,9 +420,25 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
           <button
             type="button"
             onClick={() => {
+              setAdminSection('videos');
+              setEditorMode('closed');
+              setEditingCourse(null);
+            }}
+            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+              adminSection === 'videos'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Videoer ({videos.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
               setAdminSection('registrations');
               setEditorMode('closed');
               setEditingCourse(null);
+              setVideoEditorOpen(false);
             }}
             className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
               adminSection === 'registrations'
@@ -429,6 +486,16 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
             courses={courses}
             loading={loadingRegistrations}
             loadError={registrationsError}
+            onNotify={showToast}
+          />
+        ) : adminSection === 'videos' ? (
+          <AdminVideosPanel
+            videos={videos}
+            loading={loadingVideos}
+            loadError={videosError}
+            adminUid={user?.uid ?? ''}
+            editorOpen={videoEditorOpen}
+            onEditorOpenChange={setVideoEditorOpen}
             onNotify={showToast}
           />
         ) : editorMode !== 'closed' ? (

@@ -1,25 +1,24 @@
-# Vivforto Courses & Registrations Security Specification
+# Vivforto Courses, Videos & Registrations Security Specification
 
 ## 1. Data Invariants
 
-1. **Single Verified Admin**: Only an authenticated user with `request.auth.token.email.lower() == 'kenneth@vivforto.dk'` AND `request.auth.token.email_verified == true` may manage courses or read/update/delete registrations.
-2. **Courses Public Boundary**: Visitors may only read `/courses/{courseId}` where `isPublished == true`. Drafts are strictly restricted to Admin.
-3. **Registrations Write-Only PII Isolation**: Visitors may ONLY `create` a registration in `/registrations/{registrationId}`. Reading (`get`, `list`), updating, and deleting registrations is unconditionally restricted to verified Admin (`kenneth@vivforto.dk`).
-4. **Parent Course Consistency on Registration Create**: Every registration MUST reference an existing `/courses/{courseId}` where `isPublished == true`, and `courseTitle` / `courseDate` MUST match the course document's `title` and `dateTime`.
-5. **Immutable Participant Data**: Once created, `courseId`, `courseTitle`, `courseDate`, `name`, `email`, `phone`, `note`, `consentAccepted`, and `createdAt` can NEVER be altered — Admin may only update `status` (`new` | `confirmed` | `cancelled`) and `updatedAt`.
-6. **Zero Shadow Fields, Strict Bounds & Temporal Integrity**: Exact key allowlists (`hasAll` + `hasOnly`), string length bounds, regex format checks, `consentAccepted == true`, `status == 'new'` on create, and server-enforced `request.time` timestamps.
+1. **Single Verified Admin**: Only an authenticated user with `request.auth.token.email.lower() == 'kenneth@vivforto.dk'` AND `request.auth.token.email_verified == true` may manage courses/videos or read/update/delete registrations.
+2. **Courses & Videos Public Boundary**: Visitors may only read `/courses/{courseId}` and `/videos/{videoId}` where `isPublished == true`. Drafts are strictly restricted to Admin.
+3. **Strict YouTube-Only Videos**: Every document in `/videos/{videoId}` MUST have a `youtubeId` strictly matching `^[a-zA-Z0-9_\-]{11}$` (exact length 11), making non-YouTube iframe injection impossible.
+4. **Registrations Write-Only PII Isolation**: Visitors may ONLY `create` a registration in `/registrations/{registrationId}` referencing an existing published course with matching `courseTitle` and `courseDate`. Reading, updating, and deleting registrations is restricted strictly to verified Admin.
+5. **Immutable Ownership & Timestamps**: `createdBy` and `createdAt` remain immutable after creation; timestamps are strictly verified against `request.time`.
 
 ## 2. The "Dirty Dozen" Attack Payloads (Must Return PERMISSION_DENIED)
 
-1. **PII Leak via Registration Get/List**: Unauthenticated visitor or non-admin authenticated user attempts `get` or `list` on `/registrations`.
-2. **Non-Admin Course Mutation**: Authenticated user `attacker@example.com` attempts to create/update/delete `/courses/c1`.
-3. **Unverified Admin Email Spoof**: User with `email: 'kenneth@vivforto.dk'` and `email_verified: false` attempts to read `/registrations` or edit `/courses`.
-4. **Registration Against Non-Existent or Draft Course**: Visitor attempts to create a registration for `courseId: 'nonexistent'` or a course with `isPublished == false`.
-5. **Spoofed Course Metadata**: Visitor submits valid `courseId` of a published course, but replaces `courseTitle` with malicious text.
-6. **Self-Confirmed Registration**: Visitor attempts to create a registration with `status: 'confirmed'` instead of `'new'`.
-7. **Missing Consent**: Visitor attempts to create a registration with `consentAccepted: false`.
-8. **Shadow Field Injection**: Visitor or admin includes extra ghost key `{ "role": "admin" }` or `{ "isPaid": true }` in `/courses` or `/registrations`.
-9. **Invalid Email / Phone / Oversized Note**: Visitor submits malformed email, non-phone characters in `phone`, or a 2000-char `note`.
-10. **Forged Timestamps**: Visitor or admin submits a client-fabricated `createdAt` or `updatedAt` not equal to `request.time`.
-11. **Participant Data Tampering on Update**: Admin attempts to modify `email`, `name`, or `createdAt` on an existing registration (only `status` and `updatedAt` are mutable).
+1. **Non-Admin Video Create/Update/Delete**: Unauthenticated visitor or non-admin user attempts to write to `/videos/v1`.
+2. **Draft Video Leak**: Visitor attempts `get` or unscoped `list` on `/videos` to read unpublished videos (`isPublished == false`).
+3. **Invalid YouTube ID / Iframe Injection**: Verified admin attempts to set `youtubeId` to `"https://evil.com/x"` or `"javascript:"` or a non-11-char string.
+4. **Video Shadow Field Injection**: Verified admin adds ghost field `{ "embedUrl": "https://evil.com" }` to `/videos/v1`.
+5. **PII Leak via Registration Get/List**: Unauthenticated visitor or non-admin attempts `get` or `list` on `/registrations`.
+6. **Unverified Admin Email Spoof**: User with `email: 'kenneth@vivforto.dk'` and `email_verified: false` attempts any admin read/write.
+7. **Registration Against Non-Existent or Draft Course**: Visitor registers against a fake or unpublished `courseId`.
+8. **Spoofed Course Metadata in Registration**: Visitor submits mismatched `courseTitle` or `courseDate`.
+9. **Self-Confirmed Registration / Missing Consent**: Visitor submits `status: 'confirmed'` or `consentAccepted: false`.
+10. **Forged Timestamps**: Client submits fabricated `createdAt` or `updatedAt` not equal to `request.time`.
+11. **Immutable Field Tampering**: Admin attempts to modify `createdBy` or `createdAt` on `/courses` or `/videos`, or participant details on `/registrations`.
 12. **Out-of-Scope Collection Access**: Any user attempts read/write on `/secrets/doc1` or `/users/uid1`.

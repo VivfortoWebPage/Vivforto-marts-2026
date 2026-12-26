@@ -82,6 +82,26 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // --- Video Validation Helpers ---
+    function isValidVideo(data) {
+      return data.keys().hasAll([
+          'youtubeId', 'title', 'description', 'isPublished',
+          'sortOrder', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'youtubeId', 'title', 'description', 'isPublished',
+          'sortOrder', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.youtubeId is string && data.youtubeId.size() == 11 && data.youtubeId.matches('^[a-zA-Z0-9_\\-]{11}$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 1000
+        && data.isPublished is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // --- Registration Validation Helpers ---
     function isValidRegistration(data) {
       return data.keys().hasAll([
@@ -147,6 +167,42 @@ service cloud.firestore {
 
       // Only verified kenneth@vivforto.dk can delete courses
       allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /videos/{videoId} {
+      // Public visitors can read published YouTube videos; only verified admin can read drafts
+      allow get: if isValidId(videoId) && (isAdmin() || (resource != null && existing().isPublished == true));
+      allow list: if resource.data.isPublished == true || isAdmin();
+
+      // Only verified kenneth@vivforto.dk can create YouTube videos with strict schema & server timestamps
+      allow create: if isAdmin()
+        && isValidId(videoId)
+        && isValidVideo(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Only verified kenneth@vivforto.dk can update YouTube videos with strict schema, immutability & action allowlists
+      allow update: if isSignedIn()
+        && isValidVideo(incoming())
+        && isValidId(videoId)
+        && isAdmin()
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Full or partial video edit
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'youtubeId', 'title', 'description', 'isPublished', 'sortOrder', 'updatedAt'
+          ]) ||
+          // Action: Toggle visibility (publish / draft)
+          incoming().diff(existing()).affectedKeys().hasOnly(['isPublished', 'updatedAt']) ||
+          // Action: Reorder video
+          incoming().diff(existing()).affectedKeys().hasOnly(['sortOrder', 'updatedAt'])
+        );
+
+      // Only verified kenneth@vivforto.dk can delete videos
+      allow delete: if isAdmin() && isValidId(videoId);
     }
 
     match /registrations/{registrationId} {
