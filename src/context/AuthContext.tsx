@@ -39,11 +39,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       if (nextUser && !isVerifiedAdminUser(nextUser)) {
-        const attemptedEmail = nextUser.email ?? 'ukendt konto';
         setUser(null);
-        setAuthError(
-          `Adgang nægtet for ${attemptedEmail}. Kun administratoren (${ADMIN_EMAIL}) må logge ind her.`,
-        );
+        setAuthError('Adgang nægtet. Denne konto har ikke administratorrettigheder.');
         try {
           await signOut(auth);
         } catch {
@@ -67,16 +64,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const provider = new GoogleAuthProvider();
       provider.setCustomParameters({
         prompt: 'select_account',
-        login_hint: ADMIN_EMAIL,
       });
       const result = await signInWithPopup(auth, provider);
       if (!isVerifiedAdminUser(result.user)) {
-        const attemptedEmail = result.user.email ?? 'ukendt konto';
         await signOut(auth);
         setUser(null);
-        setAuthError(
-          `Adgang nægtet for ${attemptedEmail}. Kun administratoren (${ADMIN_EMAIL}) må logge ind her.`,
-        );
+        setAuthError('Adgang nægtet. Denne konto har ikke administratorrettigheder.');
       }
     } catch (err) {
       const code = (err as { code?: string })?.code;

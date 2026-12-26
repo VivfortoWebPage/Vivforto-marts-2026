@@ -17,7 +17,6 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { ADMIN_EMAIL } from '../firebase';
 import {
   createCourse,
   deleteCourse,
@@ -288,9 +287,8 @@ export function AdminView({ onViewCourses, onViewVideos }: AdminViewProps) {
             <p className="text-xs font-medium text-slate-500 mb-1">Vivforto Administration</p>
             <h1 className="text-2xl font-bold text-slate-900 mb-3">Admin-login</h1>
             <p className="text-sm text-slate-600 leading-relaxed mb-6">
-              Log ind med din Google-konto for at oprette, redigere og slette kurser på siden.
-              Adgangen er begrænset til{' '}
-              <span className="font-medium text-slate-900">{ADMIN_EMAIL}</span>.
+              Log ind med en autoriseret administratorkonto for at administrere kurser, videoer og
+              tilmeldinger.
             </p>
 
             {authError && (
