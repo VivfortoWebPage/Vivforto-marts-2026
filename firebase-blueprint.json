@@ -99,6 +99,90 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Registration": {
+      "title": "Registration",
+      "description": "A course registration submitted by a visitor for a published Vivforto course. Strictly write-only for public visitors and readable/manageable only by the verified admin.",
+      "type": "object",
+      "properties": {
+        "courseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID of the published course in /courses/{courseId}."
+        },
+        "courseTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Title of the course matching /courses/{courseId}."
+        },
+        "courseDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Date and time of the course matching /courses/{courseId}."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Participant full name (plain text)."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+          "description": "Participant email address."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "pattern": "^[0-9+\\-()\\s]*$",
+          "description": "Optional participant phone number."
+        },
+        "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Optional short question or comment from the participant (plain text)."
+        },
+        "consentAccepted": {
+          "type": "boolean",
+          "description": "Explicit GDPR consent flag; must be true."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "confirmed", "cancelled"],
+          "description": "Registration status; forced to 'new' on create, manageable only by verified admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the registration was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the registration was last updated."
+        }
+      },
+      "required": [
+        "courseId",
+        "courseTitle",
+        "courseDate",
+        "name",
+        "email",
+        "phone",
+        "note",
+        "consentAccepted",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -107,6 +191,12 @@
         "$ref": "#/entities/Course"
       },
       "description": "Collection of Vivforto courses. Public visitors can only read published courses; only verified kenneth@vivforto.dk can read drafts and perform writes."
+    },
+    "/registrations/{registrationId}": {
+      "schema": {
+        "$ref": "#/entities/Registration"
+      },
+      "description": "PII-isolated course registrations. Public visitors may only create valid registrations referencing an existing published course; only verified kenneth@vivforto.dk may read, list, update status, or delete."
     }
   }
 }

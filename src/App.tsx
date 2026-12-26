@@ -10,6 +10,7 @@ import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { CourseCard } from "./components/CourseCard";
 import { AdminView } from "./components/AdminView";
+import { RegistrationModal } from "./components/RegistrationModal";
 import { subscribePublishedCourses } from "./services/courses";
 import { Course } from "./types/course";
 
@@ -74,117 +75,16 @@ const Button = ({ children, className = "", onClick }: { children: React.ReactNo
   </button>
 );
 
-const RegistrationModal = ({ isOpen, onClose, courseTitle, courseDate }: { isOpen: boolean; onClose: () => void; courseTitle: string; courseDate: string }) => {
-  const [formData, setFormData] = useState({ name: "", email: "", website: "" });
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // Honeypot check: If 'website' is filled, it's likely a bot
-    if (formData.website) {
-      console.log("Bot detected!");
-      onClose();
-      return;
-    }
-
-    // Email obfuscation to prevent bot scraping
-    const user = "kenneth";
-    const domain = "vivforto.dk";
-    const email = `${user}@${domain}`;
-    
-    // Construct mailto link with pre-filled data
-    const subject = encodeURIComponent(`Tilmelding: ${courseTitle}`);
-    const body = encodeURIComponent(
-      `Hej Kenneth,\n\nJeg vil gerne tilmelde mig kurset: ${courseTitle}\nStartdato: ${courseDate}\n\nNavn: ${formData.name}\nE-mail: ${formData.email}\n\nMed venlig hilsen,\n${formData.name}`
-    );
-    
-    // Open the user's email client in a new tab
-    window.open(`mailto:${email}?subject=${subject}&body=${body}`, '_blank');
-
-    // Close modal and reset form
-    onClose();
-    setFormData({ name: "", email: "", website: "" });
-  };
-
-  return (
-    <AnimatePresence>
-      {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
-          />
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
-            className="relative bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden"
-          >
-            <button 
-              onClick={onClose}
-              className="absolute top-6 right-6 p-2 hover:bg-slate-100 rounded-full transition-colors"
-            >
-              <X className="w-6 h-6 text-slate-400" />
-            </button>
-
-            <div className="p-8 md:p-12">
-              <SectionLabel>TILMELDING</SectionLabel>
-              <h3 className="text-2xl font-bold mb-2">{courseTitle}</h3>
-              <p className="text-slate-500 mb-8">Udfyld formularen herunder, så kontakter vi dig med flere informationer.</p>
-
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Honeypot field - hidden from users, visible to bots */}
-                <div className="hidden">
-                  <label>Website (Do not fill this)</label>
-                  <input 
-                    type="text" 
-                    value={formData.website}
-                    onChange={(e) => setFormData({...formData, website: e.target.value})}
-                    autoComplete="off"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">Navn</label>
-                  <input 
-                    required
-                    type="text" 
-                    value={formData.name}
-                    onChange={(e) => setFormData({...formData, name: e.target.value})}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition-all"
-                    placeholder="f.eks. Ida Jensen"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">E-mail adresse</label>
-                  <input 
-                    required
-                    type="email" 
-                    value={formData.email}
-                    onChange={(e) => setFormData({...formData, email: e.target.value})}
-                    className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:border-brand focus:ring-2 focus:ring-brand/20 outline-none transition-all"
-                    placeholder="din@email.dk"
-                  />
-                </div>
-                <Button className="w-full justify-center mt-4">
-                  Send tilmelding <ArrowRight className="w-4 h-4" />
-                </Button>
-              </form>
-            </div>
-          </motion.div>
-        </div>
-      )}
-    </AnimatePresence>
-  );
-};
-
 type ViewType = 'forside' | 'kurser' | 'om' | 'videoer' | 'admin';
 
 function AppContent() {
   const { isAdmin } = useAuth();
-  const [modalConfig, setModalConfig] = useState({ isOpen: false, courseTitle: "", courseDate: "" });
+  const [modalConfig, setModalConfig] = useState({
+    isOpen: false,
+    courseId: "",
+    courseTitle: "",
+    courseDate: "",
+  });
   const [currentView, setCurrentView] = useState<ViewType>('forside');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -236,8 +136,8 @@ function AppContent() {
     return unsubscribe;
   }, [currentView]);
 
-  const openModal = (courseTitle: string, courseDate: string) => {
-    setModalConfig({ isOpen: true, courseTitle, courseDate });
+  const openModal = (courseId: string, courseTitle: string, courseDate: string) => {
+    setModalConfig({ isOpen: true, courseId, courseTitle, courseDate });
   };
 
   const navigateTo = (view: ViewType) => {
@@ -249,9 +149,10 @@ function AppContent() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <RegistrationModal 
-        isOpen={modalConfig.isOpen} 
-        onClose={() => setModalConfig({ ...modalConfig, isOpen: false })} 
+      <RegistrationModal
+        isOpen={modalConfig.isOpen}
+        onClose={() => setModalConfig({ ...modalConfig, isOpen: false })}
+        courseId={modalConfig.courseId}
         courseTitle={modalConfig.courseTitle}
         courseDate={modalConfig.courseDate}
       />

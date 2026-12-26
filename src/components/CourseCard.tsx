@@ -7,7 +7,7 @@ interface CourseCardProps {
   course: Course;
   index: number;
   isLast: boolean;
-  onRegister: (courseTitle: string, courseDate: string) => void;
+  onRegister: (courseId: string, courseTitle: string, courseDate: string) => void;
 }
 
 export function CourseCard({ course, index, isLast, onRegister }: CourseCardProps) {
@@ -50,7 +50,7 @@ export function CourseCard({ course, index, isLast, onRegister }: CourseCardProp
       )}
       <button
         type="button"
-        onClick={() => onRegister(course.title, course.dateTime)}
+        onClick={() => onRegister(course.id, course.title, course.dateTime)}
         className="bg-brand hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-medium inline-flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap shrink-0"
       >
         Tilmeld <ArrowRight className="w-4 h-4" />

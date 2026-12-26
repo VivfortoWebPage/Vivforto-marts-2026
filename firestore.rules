@@ -31,6 +31,7 @@ service cloud.firestore {
       return resource.data;
     }
 
+    // --- Course Validation Helpers ---
     function isValidHighlightItem(item) {
       return item is map
         && item.keys().hasAll(['title', 'text'])
@@ -81,6 +82,36 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    // --- Registration Validation Helpers ---
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'courseId', 'courseTitle', 'courseDate', 'name', 'email',
+          'phone', 'note', 'consentAccepted', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'courseId', 'courseTitle', 'courseDate', 'name', 'email',
+          'phone', 'note', 'consentAccepted', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.courseId)
+        && data.courseTitle is string && data.courseTitle.size() >= 1 && data.courseTitle.size() <= 120
+        && data.courseDate is string && data.courseDate.size() >= 1 && data.courseDate.size() <= 120
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160 && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.phone is string && data.phone.size() <= 30 && data.phone.matches('^[0-9+()\\s-]*$')
+        && data.note is string && data.note.size() <= 500
+        && data.consentAccepted is bool && data.consentAccepted == true
+        && data.status is string && data.status in ['new', 'confirmed', 'cancelled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublishedCourseRef(data) {
+      return exists(/databases/$(database)/documents/courses/$(data.courseId))
+        && get(/databases/$(database)/documents/courses/$(data.courseId)).data.isPublished == true
+        && get(/databases/$(database)/documents/courses/$(data.courseId)).data.title == data.courseTitle
+        && get(/databases/$(database)/documents/courses/$(data.courseId)).data.dateTime == data.courseDate;
+    }
+
     match /courses/{courseId} {
       // Public visitors can read published courses; only verified admin can read drafts
       allow get: if isValidId(courseId) && (isAdmin() || (resource != null && existing().isPublished == true));
@@ -116,6 +147,41 @@ service cloud.firestore {
 
       // Only verified kenneth@vivforto.dk can delete courses
       allow delete: if isAdmin() && isValidId(courseId);
+    }
+
+    match /registrations/{registrationId} {
+      // Strict PII Isolation: ONLY verified kenneth@vivforto.dk can read or list registrations
+      allow get: if isValidId(registrationId) && isAdmin();
+      allow list: if isAdmin();
+
+      // Write-only public course registration creation:
+      // Static schema & timestamp checks run BEFORE relational course existence lookup
+      allow create: if isValidId(registrationId)
+        && isValidRegistration(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isValidPublishedCourseRef(incoming());
+
+      // Only verified kenneth@vivforto.dk can update registration status; participant fields remain immutable
+      allow update: if isSignedIn()
+        && isValidRegistration(incoming())
+        && isValidId(registrationId)
+        && isAdmin()
+        && incoming().courseId == existing().courseId
+        && incoming().courseTitle == existing().courseTitle
+        && incoming().courseDate == existing().courseDate
+        && incoming().name == existing().name
+        && incoming().email == existing().email
+        && incoming().phone == existing().phone
+        && incoming().note == existing().note
+        && incoming().consentAccepted == existing().consentAccepted
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      // Only verified kenneth@vivforto.dk can delete registrations (e.g. GDPR cleanup)
+      allow delete: if isAdmin() && isValidId(registrationId);
     }
   }
 }

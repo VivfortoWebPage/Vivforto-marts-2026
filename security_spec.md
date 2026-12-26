@@ -1,25 +1,25 @@
-# Vivforto Courses Security Specification
+# Vivforto Courses & Registrations Security Specification
 
 ## 1. Data Invariants
 
-1. **Single Verified Admin**: Only an authenticated user with `request.auth.token.email == 'kenneth@vivforto.dk'` AND `request.auth.token.email_verified == true` may create, update, delete, or read unpublished draft courses.
-2. **Public Visibility Boundary**: Unauthenticated visitors and non-admin authenticated users may ONLY read (`get` / `list`) documents in `/courses/{courseId}` where `resource.data.isPublished == true`. Drafts (`isPublished == false`) are strictly inaccessible to non-admins.
-3. **Strict Schema & Zero Shadow Fields**: Every course document must contain only the exact 14 allowed keys (`level`, `title`, `dateTime`, `price`, `location`, `address`, `description`, `highlights`, `imageUrl`, `isPublished`, `sortOrder`, `createdBy`, `createdAt`, `updatedAt`).
-4. **Immutable Ownership & Temporal Integrity**: `createdBy` must equal `request.auth.uid` on create and remain unchanged on update. `createdAt` must equal `request.time` on create and remain unchanged on update. `updatedAt` must equal `request.time` on both create and update.
-5. **Bounded Strings, HTTPS Images & Bounded Arrays**: Every string field has strict min/max length bounds; `imageUrl` must match `^https://.*`; `highlights` is bounded to `<= 10` items with strict structure validation; `sortOrder` is bounded to `0..10000`; `courseId` matches `^[a-zA-Z0-9_\-]+$` with max length 128.
-6. **Global Default Deny**: Any collection or path outside `/courses/{courseId}` is unconditionally denied for both read and write.
+1. **Single Verified Admin**: Only an authenticated user with `request.auth.token.email.lower() == 'kenneth@vivforto.dk'` AND `request.auth.token.email_verified == true` may manage courses or read/update/delete registrations.
+2. **Courses Public Boundary**: Visitors may only read `/courses/{courseId}` where `isPublished == true`. Drafts are strictly restricted to Admin.
+3. **Registrations Write-Only PII Isolation**: Visitors may ONLY `create` a registration in `/registrations/{registrationId}`. Reading (`get`, `list`), updating, and deleting registrations is unconditionally restricted to verified Admin (`kenneth@vivforto.dk`).
+4. **Parent Course Consistency on Registration Create**: Every registration MUST reference an existing `/courses/{courseId}` where `isPublished == true`, and `courseTitle` / `courseDate` MUST match the course document's `title` and `dateTime`.
+5. **Immutable Participant Data**: Once created, `courseId`, `courseTitle`, `courseDate`, `name`, `email`, `phone`, `note`, `consentAccepted`, and `createdAt` can NEVER be altered — Admin may only update `status` (`new` | `confirmed` | `cancelled`) and `updatedAt`.
+6. **Zero Shadow Fields, Strict Bounds & Temporal Integrity**: Exact key allowlists (`hasAll` + `hasOnly`), string length bounds, regex format checks, `consentAccepted == true`, `status == 'new'` on create, and server-enforced `request.time` timestamps.
 
 ## 2. The "Dirty Dozen" Attack Payloads (Must Return PERMISSION_DENIED)
 
-1. **Unauthenticated Create**: Anonymous visitor attempts to create a course in `/courses/hack1`.
-2. **Non-Admin Authenticated Create**: Authenticated user `attacker@example.com` (verified) attempts to create a course.
-3. **Unverified Admin Email Spoof**: User with `email: 'kenneth@vivforto.dk'` and `email_verified: false` attempts to create, update, or read a draft course.
-4. **Draft Leak via Get**: Unauthenticated visitor attempts `get` on `/courses/draft-1` where `isPublished == false`.
-5. **Unscoped List Query**: Unauthenticated visitor runs `list` on `/courses` without `where('isPublished', '==', true)`.
-6. **Shadow Field Injection**: Verified admin attempts to create or update a course with an extra ghost field `{ "isSuperAdmin": true }`.
-7. **Invalid Image Protocol (XSS)**: Verified admin attempts to set `imageUrl: "javascript:alert(1)"`.
-8. **Resource Exhaustion / Oversized String**: Verified admin attempts to write a 5000-char `title` or 200-char invalid `courseId` containing spaces/slashes.
-9. **Unbounded Highlights Array**: Verified admin attempts to submit 11 highlight items in `highlights`, or a highlight item with missing `title` or wrong type.
-10. **Forged Timestamps**: Verified admin submits a client-fabricated `createdAt` or `updatedAt` not equal to `request.time`.
-11. **Immutable Field Tampering**: Verified admin attempts to modify `createdBy` or `createdAt` during an `update`.
-12. **Out-of-Scope Collection Access**: Any user (even verified admin) attempts to read/write `/secrets/doc1` or `/users/uid1`.
+1. **PII Leak via Registration Get/List**: Unauthenticated visitor or non-admin authenticated user attempts `get` or `list` on `/registrations`.
+2. **Non-Admin Course Mutation**: Authenticated user `attacker@example.com` attempts to create/update/delete `/courses/c1`.
+3. **Unverified Admin Email Spoof**: User with `email: 'kenneth@vivforto.dk'` and `email_verified: false` attempts to read `/registrations` or edit `/courses`.
+4. **Registration Against Non-Existent or Draft Course**: Visitor attempts to create a registration for `courseId: 'nonexistent'` or a course with `isPublished == false`.
+5. **Spoofed Course Metadata**: Visitor submits valid `courseId` of a published course, but replaces `courseTitle` with malicious text.
+6. **Self-Confirmed Registration**: Visitor attempts to create a registration with `status: 'confirmed'` instead of `'new'`.
+7. **Missing Consent**: Visitor attempts to create a registration with `consentAccepted: false`.
+8. **Shadow Field Injection**: Visitor or admin includes extra ghost key `{ "role": "admin" }` or `{ "isPaid": true }` in `/courses` or `/registrations`.
+9. **Invalid Email / Phone / Oversized Note**: Visitor submits malformed email, non-phone characters in `phone`, or a 2000-char `note`.
+10. **Forged Timestamps**: Visitor or admin submits a client-fabricated `createdAt` or `updatedAt` not equal to `request.time`.
+11. **Participant Data Tampering on Update**: Admin attempts to modify `email`, `name`, or `createdAt` on an existing registration (only `status` and `updatedAt` are mutable).
+12. **Out-of-Scope Collection Access**: Any user attempts read/write on `/secrets/doc1` or `/users/uid1`.

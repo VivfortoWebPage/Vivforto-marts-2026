@@ -27,8 +27,11 @@ import {
   toggleCoursePublished,
   updateCourse,
 } from '../services/courses';
+import { subscribeAllRegistrationsAdmin } from '../services/registrations';
 import { Course, CourseFormInput } from '../types/course';
+import { Registration } from '../types/registration';
 import { AdminCourseEditor } from './AdminCourseEditor';
+import { AdminRegistrationsPanel } from './AdminRegistrationsPanel';
 import { CourseImage } from './CourseImage';
 
 interface AdminViewProps {
@@ -41,9 +44,15 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
   const { user, authReady, isAdmin, authError, authBusy, signInAsAdmin, logout, clearAuthError } =
     useAuth();
 
+  const [adminSection, setAdminSection] = useState<'courses' | 'registrations'>('courses');
+
   const [courses, setCourses] = useState<Course[]>([]);
   const [loadingCourses, setLoadingCourses] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [loadingRegistrations, setLoadingRegistrations] = useState(true);
+  const [registrationsError, setRegistrationsError] = useState<string | null>(null);
 
   const [filter, setFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -67,12 +76,14 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
     if (!authReady || !isAdmin) {
       setCourses([]);
       setLoadingCourses(false);
+      setRegistrations([]);
+      setLoadingRegistrations(false);
       return;
     }
 
     setLoadingCourses(true);
     setLoadError(null);
-    const unsubscribe = subscribeAllCoursesAdmin(
+    const unsubCourses = subscribeAllCoursesAdmin(
       (data) => {
         setCourses(data);
         setLoadingCourses(false);
@@ -83,8 +94,31 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
       },
     );
 
-    return unsubscribe;
+    setLoadingRegistrations(true);
+    setRegistrationsError(null);
+    const unsubRegistrations = subscribeAllRegistrationsAdmin(
+      (data) => {
+        setRegistrations(data);
+        setLoadingRegistrations(false);
+      },
+      () => {
+        setRegistrationsError(
+          'Kunne ikke hente tilmeldinger fra databasen. Tjek din forbindelse og prøv igen.',
+        );
+        setLoadingRegistrations(false);
+      },
+    );
+
+    return () => {
+      unsubCourses();
+      unsubRegistrations();
+    };
   }, [authReady, isAdmin]);
+
+  const newRegistrationsCount = useMemo(
+    () => registrations.filter((r) => r.status === 'new').length,
+    [registrations],
+  );
 
   const counts = useMemo(() => {
     const published = courses.filter((c) => c.isPublished).length;
@@ -282,11 +316,13 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
     <section className="py-10 lg:py-14 bg-slate-50/60 flex-grow">
       <div className="max-w-6xl mx-auto px-6 space-y-6">
         {/* Top Workspace Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-200">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200">
           <div>
-            <p className="text-xs text-slate-500 mb-1">Vivforto / Admin / Kurser</p>
+            <p className="text-xs text-slate-500 mb-1">
+              Vivforto / Admin / {adminSection === 'courses' ? 'Kurser' : 'Tilmeldinger'}
+            </p>
             <h1 className="text-2xl lg:text-3xl font-bold text-slate-900">
-              Kursusadministration
+              {adminSection === 'courses' ? 'Kursusadministration' : 'Kursustilmeldinger'}
             </h1>
             <p className="text-sm text-slate-500 mt-1">
               Logget ind som <span className="font-medium text-slate-700">{user?.email}</span>
@@ -311,7 +347,7 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
               <LogOut className="w-3.5 h-3.5" />
               Log ud
             </button>
-            {editorMode === 'closed' && (
+            {adminSection === 'courses' && editorMode === 'closed' && (
               <button
                 type="button"
                 onClick={() => {
@@ -325,6 +361,37 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
               </button>
             )}
           </div>
+        </div>
+
+        {/* Workspace Section Switcher: Kurser | Tilmeldinger */}
+        <div className="flex items-center gap-1 p-1 bg-slate-200/70 rounded-xl w-fit">
+          <button
+            type="button"
+            onClick={() => setAdminSection('courses')}
+            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+              adminSection === 'courses'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Kurser ({courses.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAdminSection('registrations');
+              setEditorMode('closed');
+              setEditingCourse(null);
+            }}
+            className={`px-4 py-2 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
+              adminSection === 'registrations'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Tilmeldinger ({registrations.length}
+            {newRegistrationsCount > 0 ? ` · ${newRegistrationsCount} nye` : ''})
+          </button>
         </div>
 
         {/* Toast Notification */}
@@ -356,7 +423,15 @@ export function AdminView({ onViewCourses }: AdminViewProps) {
           </div>
         )}
 
-        {editorMode !== 'closed' ? (
+        {adminSection === 'registrations' ? (
+          <AdminRegistrationsPanel
+            registrations={registrations}
+            courses={courses}
+            loading={loadingRegistrations}
+            loadError={registrationsError}
+            onNotify={showToast}
+          />
+        ) : editorMode !== 'closed' ? (
           <AdminCourseEditor
             initialCourse={editingCourse}
             defaultSortOrder={courses.length}
