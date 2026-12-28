@@ -417,8 +417,28 @@ export function RegistrationModal({
                         className="mt-0.5 w-4 h-4 rounded border-slate-300 text-brand focus:ring-brand cursor-pointer shrink-0"
                       />
                       <span className="text-xs text-slate-600 leading-relaxed">
-                        Jeg giver samtykke til, at Vivforto gemmer mine kontaktoplysninger med
-                        henblik på denne kursustilmelding og praktisk information om kurset.
+                        Jeg accepterer{' '}
+                        <a
+                          href="#vilkaar"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-brand font-medium hover:underline"
+                        >
+                          vilkårene
+                        </a>{' '}
+                        og giver samtykke til, at Vivforto gemmer mine kontaktoplysninger med
+                        henblik på denne kursustilmelding og praktisk information om kurset, jf.{' '}
+                        <a
+                          href="#privatlivspolitik"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-brand font-medium hover:underline"
+                        >
+                          privatlivspolitikken
+                        </a>
+                        .
                       </span>
                     </label>
                     {errors.consentAccepted && (

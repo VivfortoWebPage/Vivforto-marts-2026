@@ -11,6 +11,8 @@ import { ErrorBoundary } from "./components/ErrorBoundary";
 import { CourseCard } from "./components/CourseCard";
 import { AdminView } from "./components/AdminView";
 import { RegistrationModal } from "./components/RegistrationModal";
+import { PrivacyPolicyView } from "./components/PrivacyPolicyView";
+import { TermsView } from "./components/TermsView";
 import { YouTubeVideoCard } from "./components/YouTubeVideoCard";
 import { subscribePublishedCourses } from "./services/courses";
 import {
@@ -27,7 +29,7 @@ const SectionLabel = ({ children }: { children: React.ReactNode }) => (
   </span>
 );
 
-type ViewType = 'forside' | 'kurser' | 'om' | 'videoer' | 'admin';
+type ViewType = 'forside' | 'kurser' | 'om' | 'videoer' | 'admin' | 'privatlivspolitik' | 'vilkaar';
 
 function getViewFromHash(): ViewType {
   if (typeof window === 'undefined') return 'forside';
@@ -36,6 +38,8 @@ function getViewFromHash(): ViewType {
   if (hash === '#kurser' || hash === '#kursus') return 'kurser';
   if (hash === '#om') return 'om';
   if (hash === '#admin') return 'admin';
+  if (hash === '#privatlivspolitik') return 'privatlivspolitik';
+  if (hash === '#vilkaar') return 'vilkaar';
   return 'forside';
 }
 
@@ -381,6 +385,17 @@ function AppContent() {
           </section>
         ) : currentView === 'admin' ? (
           <AdminView />
+        ) : currentView === 'privatlivspolitik' ? (
+          <PrivacyPolicyView
+            onNavigateHome={() => navigateTo('forside')}
+            onNavigateCourses={() => navigateTo('kurser')}
+          />
+        ) : currentView === 'vilkaar' ? (
+          <TermsView
+            onNavigateHome={() => navigateTo('forside')}
+            onNavigateCourses={() => navigateTo('kurser')}
+            onNavigatePrivacy={() => navigateTo('privatlivspolitik')}
+          />
         ) : currentView === 'om' ? (
           <section className="py-16 lg:py-24">
             <motion.div 
@@ -648,8 +663,20 @@ function AppContent() {
             <div className="pt-8 border-t border-slate-800 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-slate-500">
               <p>© 2024 Vivforto. Alle rettigheder forbeholdes.</p>
               <div className="flex items-center gap-8">
-                <a href="#" className="hover:text-white transition-colors">Privatlivspolitik</a>
-                <a href="#" className="hover:text-white transition-colors">Vilkår</a>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('privatlivspolitik')}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  Privatlivspolitik
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('vilkaar')}
+                  className="hover:text-white transition-colors cursor-pointer"
+                >
+                  Vilkår
+                </button>
               </div>
             </div>
           </div>
